@@ -47,7 +47,8 @@ namespace AdventurersGuild.Core
     public class ChatterLine { public string Trait, Moment, Text; } // Trait null: anyone
     // Ranks: letters of the tiers it appears in; null: all. Drop: the resource id a mission there yields (null: none).
     // Night: only for night contracts, which use these when their tier has any (and the others when it has none).
-    public class Place { public string Kind, Ranks, Name, Drop; public bool Night; }
+    // Farm: the party of a job there may come home with wheat (NeedsTuning.FarmWheatPercent).
+    public class Place { public string Kind, Ranks, Name, Drop; public bool Night, Farm; }
     // Sleeps: at night it is found asleep; Undead: the night makes it stronger.
     public class Enemy { public string Ranks, One, The, Many, TheMany, Drop; public bool Night, Sleeps, Undead; public NightFoe NightKind => Undead ? NightFoe.Undead : Sleeps ? NightFoe.Asleep : NightFoe.Awake; } // "un lobo", "el lobo", "lobos", "los lobos"
     // A named resource the guild sells to the Crown: "piel de lobo" / "pieles de lobo", and what the Crown pays per unit.

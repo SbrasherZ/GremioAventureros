@@ -23,6 +23,9 @@ namespace AdventurersGuild.Core
         public const int MaxSoulboundMilestones = 10; // up to +10%
         public const float DamagePerMilestone = 0.01f;
 
+        // What every blow of the player is multiplied by for the weapon's own story.
+        public static float DamageFactor(Weapon w) => TemperDamageFactor(w) * SoulboundDamageFactor(w);
+
         public static float TemperDamageFactor(Weapon w)
         {
             int t = Math.Clamp(w?.History?.TemperLevel ?? 0, 0, MaxTemperLevel);
@@ -35,6 +38,10 @@ namespace AdventurersGuild.Core
             int milestones = Math.Min(MaxSoulboundMilestones, Math.Max(0, w.History.Kills / KillsPerMilestone + w.History.BossKills));
             return 1f + milestones * DamagePerMilestone;
         }
+
+        // What the weapon really hits for before the strike's own factor: the number to compare two weapons by.
+        public static int EffectiveDamage(Weapon w) =>
+            w == null ? 0 : (int)Math.Round(w.Damage * TemperDamageFactor(w) * SoulboundDamageFactor(w), MidpointRounding.AwayFromZero);
 
         public static float AppraisalValueMultiplier(Weapon w)
         {

@@ -23,6 +23,9 @@ namespace AdventurersGuild.Core
     {
         static bool Corrupts(Mission m) => m != null && m.IsDungeon && m.PostedDay > 0;
 
+        // Left on the board since before today: it adds to the corruption at dawn, and its enemies come in the siege.
+        public static bool Corrupting(Guild g, Mission m) => Corrupts(m) && m.PostedDay < g.Day && !g.Reserved.Contains(m);
+
         public static void AdvanceDawn(Guild g)
         {
             if (g == null) return;
@@ -35,7 +38,7 @@ namespace AdventurersGuild.Core
             }
             int gain = 0;
             foreach (var m in g.Board)
-                if (Corrupts(m) && m.PostedDay < g.Day && !g.Reserved.Contains(m))
+                if (Corrupting(g, m))
                     gain += DungeonOverflowTuning.Pressure(m.Rank);
             gain = gain > 0 ? Math.Min(gain, DungeonOverflowTuning.MaxDailyPressure) : -DungeonOverflowTuning.QuietDawnRelief;
             g.OverflowPressure = Math.Clamp(g.OverflowPressure + gain, 0, DungeonOverflowTuning.MaxPressure);

@@ -1,11 +1,13 @@
 using System.Collections.Generic;
+using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Live 2-Phase Siege Defense (Modo Descanso <-> Modo Combate):
-// - Phase 1 (GateDefense): defend the progressive Blender wall/gate (levels 0..5) against 3 waves.
-//   Enemies prioritize breaking the gate and crossing the breach line (z <= -10.5f) into the town.
+// - Phase 1 (GateDefense): defend the progressive Blender wall/gate (levels 0..5) against a wave per corrupted dungeon. Who
+//   comes and when is SiegeQueue's: only so many stand at once, and one comes in for each that falls.
+//   Enemies prioritize breaking the gate and leaving the field behind it, into the town.
 // - Phase 2 (TownDefense): if any enemies breached (or the player falls at the gate), respawn in the
 //   town plaza and protect town houses/shops from property-damaging invaders before returning to the guild.
 public sealed partial class ArenaBootstrap
@@ -14,16 +16,26 @@ public sealed partial class ArenaBootstrap
     public static SiegeSession ReturningSiege; // the fought siege, for the hall to settle (GuildBootstrap.ApplySiegeReturn)
 
     const float SiegeGateZ = -8.0f;
-    const float SiegeBreachZ = -10.5f;
+    const float SiegeBreachReach = 0.2f; // how near the far edge of the field an invader is through: the arena lets nobody past it
+    const float SiegeWallFallSeconds = 0.9f, SiegeWallFallDegrees = 84f;
     const float SiegeEngageRange = 3.2f;
     const float SiegeEnemyMoveSpeed = 3.1f;
+    static readonly Vector3 TownPlaza = new Vector3(0f, 0f, -2.5f); // where phase 2 starts
 
     SiegeSession activeSiege;
     GameObject siegeRoot;
+    Transform siegeWall;
+    float siegeWallFall; // 0 standing, 1 on the ground
     readonly List<SiegeHouseNode> siegeHouses = new List<SiegeHouseNode>();
     readonly Dictionary<ArenaEnemy, SiegeEnemyEntry> siegeEnemyMeta = new Dictionary<ArenaEnemy, SiegeEnemyEntry>();
     readonly Dictionary<ArenaEnemy, float> siegeHitTimers = new Dictionary<ArenaEnemy, float>();
+    readonly Dictionary<ArenaEnemy, Adventurer> siegeDefenders = new Dictionary<ArenaEnemy, Adventurer>();
     float siegeWaveDelay;
+    int siegeArrivals; // spreads the newcomers along the line
+    const float SiegeWaveDelay = 2f, SiegeLaneWidth = 2.1f, SiegeRowDepth = 1.6f, SiegeGateArrivalZ = 8.5f, SiegeTownArrivalZ = 6.5f;
+    const int SiegeLanes = 5, SiegeFiles = 8;
+    const float SiegeFileWidth = 2.2f, SiegeRankDepth = 1.8f, SiegeDefenceZ = -5.2f;
+    const float SiegeReturnZ = 10f; // behind the invaders of either phase
 
     sealed class SiegeHouseNode
     {
@@ -33,6 +45,7 @@ public sealed partial class ArenaBootstrap
     }
 
     public bool InSiege => activeSiege != null;
+    public SiegePhase? SiegePhaseNow => activeSiege?.Phase;
 
     // Leaving before the end is losing: otherwise walking out would undo a bad fight.
     void HandOverSiege()
@@ -53,13 +66,14 @@ public sealed partial class ArenaBootstrap
         siegeHitTimers.Clear();
         siegeHouses.Clear();
         siegeWaveDelay = 0f;
+        siegeArrivals = 0;
 
         if (siegeRoot) Destroy(siegeRoot);
         siegeRoot = new GameObject("SiegeRoot");
         siegeRoot.transform.SetParent(transform, false);
 
         BuildSiegeWallProp(session.WallLevel);
-        SpawnSiegeAllies();
+        SpawnSiegeDefenders();
         if (Player)
             Player.transform.position = new Vector3(0f, 0f, -3.5f);
 
@@ -67,17 +81,32 @@ public sealed partial class ArenaBootstrap
             $"FASE 1: DEFENSA DEL PORTÓN · Muralla Nv {session.WallLevel}",
             $"PHASE 1: GATE DEFENSE · Wall Lv {session.WallLevel}"), 3.2f);
         Fx?.OverflowHorn();
-        SpawnSiegeWave(1);
+        AnnounceSiegeWave();
+        AdmitSiegeEnemies(standing: 0);
+    }
+
+    // The gate broken: the wall falls on the town side and stays there, so whoever walks over it is seen to.
+    void TickSiegeWall(float dt)
+    {
+        if (!siegeWall || !activeSiege.GateBroken || siegeWallFall >= 1f) return;
+        float before = siegeWallFall * siegeWallFall;
+        siegeWallFall = Mathf.Min(1f, siegeWallFall + dt / SiegeWallFallSeconds);
+        siegeWall.RotateAround(new Vector3(0f, 0f, SiegeGateZ), Vector3.right, -SiegeWallFallDegrees * (siegeWallFall * siegeWallFall - before));
+        if (siegeWallFall >= 1f)
+            for (int x = -4; x <= 4; x += 4) Fx?.ElementalReactionBurst(new Vector3(x, 0.4f, SiegeGateZ - 1.5f), ElementalReactionKind.Overload, 1.1f);
     }
 
     void BuildSiegeWallProp(int wallLevel)
     {
+        siegeWall = null;
+        siegeWallFall = 0f;
         if (wallLevel <= 0) return;
         var wall = BlenderPropLoader.Instantiate($"Modelos/Gremio/Muralla_v{Mathf.Clamp(wallLevel, 1, 5)}", $"SiegeWall_v{wallLevel}");
         if (wall)
         {
             wall.transform.SetParent(siegeRoot.transform, false);
             wall.transform.position = new Vector3(0f, 0f, SiegeGateZ);
+            siegeWall = wall.transform;
         }
         else
         {
@@ -86,6 +115,7 @@ public sealed partial class ArenaBootstrap
             bar.transform.SetParent(siegeRoot.transform, false);
             bar.transform.position = new Vector3(0f, 1.4f, SiegeGateZ);
             bar.transform.localScale = new Vector3(14f, 2.8f, 0.8f);
+            siegeWall = bar.transform;
         }
     }
 
@@ -127,76 +157,71 @@ public sealed partial class ArenaBootstrap
         }
     }
 
-    void SpawnSiegeAllies()
+    // In ranks around the player, as themselves: their class, level and skills, as on an outing.
+    void SpawnSiegeDefenders()
     {
-        if (BossGuild?.Adventurers == null) return;
-        int count = 0;
-        for (int i = 0; i < BossGuild.Adventurers.Count && count < 3; i++)
+        siegeDefenders.Clear();
+        for (int i = 0; i < activeSiege.Defenders.Count; i++)
         {
-            var adv = BossGuild.Adventurers[i];
-            if (adv == null) continue;
-            var spec = new EnemySpec
-            {
-                Species = Species.Goblin,
-                Seed = activeSiege.Seed + 100 + i,
-            };
-            Vector3 pos = new Vector3((count - 1) * 2.2f, 0f, -5.2f);
-            var ally = Spawn(spec, pos, ally: true, yaw: 0f);
-            if (ally) ally.name = adv.ShownName;
-            count++;
+            int file = i % SiegeFiles, rank = i / SiegeFiles;
+            SpawnSiegeDefender(activeSiege.Defenders[i], new Vector3((file - (SiegeFiles - 1) * 0.5f) * SiegeFileWidth, 0f, SiegeDefenceZ + rank * SiegeRankDepth), 0f);
         }
     }
 
-    void SpawnSiegeWave(int wave)
+    void SpawnSiegeDefender(Adventurer a, Vector3 at, float yaw)
     {
-        activeSiege.CurrentWave = wave;
-        int baseCount = wave == 1 ? 4 : (wave == 2 ? 5 : 4);
-        int extra = (activeSiege.EscalatedExtraEnemies + wave - 1) / 3;
-        int count = baseCount + extra;
-        for (int i = 0; i < count; i++)
-        {
-            bool isBoss = wave == 3 && i == 0;
-            bool isEscalatedExtra = i >= baseCount;
-            var elite = (wave >= 2 && i == 1)
-                ? EliteKind.Armoured
-                : (isEscalatedExtra && activeSiege.EscalatedExtraEnemies >= 3 ? (i % 2 == 0 ? EliteKind.Armoured : EliteKind.Swift) : EliteKind.None);
-            var sp = isBoss ? Species.HobgoblinChief : (i % 3 == 0 ? Species.Slime : Species.Goblin);
-            var spec = new EnemySpec
-            {
-                Species = sp,
-                Elite = elite,
-                Seed = activeSiege.Seed + wave * 313 + i * 17,
-            };
-            float x = (i - (count - 1) * 0.5f) * 2.1f;
-            float z = 8.5f + (i % 2) * 1.6f;
-            var enemy = Spawn(spec, new Vector3(x, 0f, z), ally: false, yaw: 180f);
-            if (enemy)
-            {
-                siegeEnemyMeta[enemy] = new SiegeEnemyEntry(
-                    sp, elite, isBoss,
-                    isBoss ? Loc.T("Jefe de Invasión", "Siege Boss") : sp.ToString(),
-                    isBoss ? 45 : (elite != EliteKind.None ? 28 : 18));
-            }
-        }
-        Note(Loc.T($"¡Oleada {wave}/{activeSiege.TotalWaves} en el portón!", $"Wave {wave}/{activeSiege.TotalWaves} at the gate!"));
+        var d = OutingRules.Companion(a);
+        var ally = Spawn(new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = rng.Next(1, int.MaxValue) }, at, ally: true, yaw: yaw);
+        ally.Name = ally.gameObject.name = a.ShownName;
+        siegeDefenders[ally] = a;
     }
 
-    void SpawnBreachedInvaders()
+    // Back from a mission to find the horde at the gate: they fall on it from behind.
+    void SpawnSiegeReturns(List<Adventurer> back)
     {
-        for (int i = 0; i < activeSiege.BreachedEnemies.Count; i++)
+        if (back.Count == 0) return;
+        for (int i = 0; i < back.Count; i++)
+            SpawnSiegeDefender(back[i], new Vector3((i - (back.Count - 1) * 0.5f) * SiegeFileWidth, 0f, SiegeReturnZ), 180f);
+        string who = Narrator.Names(back);
+        Banner(back.Count == 1
+            ? Loc.T($"¡{who} vuelve de su salida y se une a la defensa!", $"{who} is back and joins the defence!")
+            : Loc.T($"¡{who} vuelven de su salida y se unen a la defensa!", $"{who} are back and join the defence!"), 3f);
+    }
+
+    // The player or an adventurer still standing within reach: invaders fight whoever stands in their way.
+    bool SiegeDefenderNear(Vector3 at)
+    {
+        if (Player && Player.Alive && FlatDistance(at, Player.transform.position) <= SiegeEngageRange) return true;
+        foreach (var ally in siegeDefenders.Keys)
+            if (ally && ally.Alive && FlatDistance(at, ally.transform.position) <= SiegeEngageRange) return true;
+        return false;
+    }
+
+    void AnnounceSiegeWave()
+    {
+        var q = activeSiege.Queue;
+        string from = string.IsNullOrEmpty(q.Wave.Dungeon) ? "" : Loc.T($" · vienen de «{q.Wave.Dungeon}»", $" · they come from “{q.Wave.Dungeon}”");
+        string wave = Loc.T($"¡Oleada {q.WaveNumber} de {q.TotalWaves}!", $"Wave {q.WaveNumber} of {q.TotalWaves}!");
+        Note(wave + from);
+        if (q.WaveNumber > 1) Banner(wave + from, 3f);
+        else PushLootFeed(wave, string.IsNullOrEmpty(q.Wave.Dungeon) ? Loc.T("A las murallas", "To the walls") : Loc.T($"Vienen de «{q.Wave.Dungeon}»", $"They come from “{q.Wave.Dungeon}”")); // the banner is the phase's
+    }
+
+    int SiegeDefenders => (Player && Player.Alive ? 1 : 0) + Enemies.Count(e => e && e.Ally && e.Alive);
+
+    // Lets in whoever there is room for. Returns how many invaders stand then.
+    int AdmitSiegeEnemies(int standing)
+    {
+        float z = activeSiege.Phase == SiegePhase.TownDefense ? SiegeTownArrivalZ : SiegeGateArrivalZ;
+        for (int defenders = SiegeDefenders; activeSiege.Queue.Next(standing, defenders) is SiegeEnemyEntry entry; standing++)
         {
-            var entry = activeSiege.BreachedEnemies[i];
-            var spec = new EnemySpec
-            {
-                Species = entry.IsBoss ? Species.HobgoblinChief : entry.Species,
-                Elite = entry.Elite,
-                Seed = activeSiege.Seed + 900 + i * 29,
-            };
-            float x = (i % 4 - 1.5f) * 2.2f;
-            float z = 6.5f + (i / 4) * 2.0f;
-            var enemy = Spawn(spec, new Vector3(x, 0f, z), ally: false, yaw: 180f);
+            int lane = siegeArrivals % SiegeLanes, row = siegeArrivals / SiegeLanes % 2;
+            siegeArrivals++;
+            var at = new Vector3((lane - (SiegeLanes - 1) * 0.5f) * SiegeLaneWidth, 0f, z + row * SiegeRowDepth);
+            var enemy = Spawn(entry.Spec ?? new EnemySpec { Species = entry.Species, Elite = entry.Elite, Seed = activeSiege.Seed + siegeArrivals }, at, ally: false, yaw: 180f);
             if (enemy) siegeEnemyMeta[enemy] = entry;
         }
+        return standing;
     }
 
     void OnSiegeEnemyKilled(ArenaEnemy e)
@@ -213,6 +238,8 @@ public sealed partial class ArenaBootstrap
         if (activeSiege == null) return;
         var k = Keyboard.current;
 
+        float dt = Time.deltaTime;
+        TickSiegeWall(dt); // it goes on falling behind the report
         if (activeSiege.Phase == SiegePhase.Finished)
         {
             if (k != null && (k.lKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
@@ -220,7 +247,7 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
-        float dt = Time.deltaTime;
+        SpawnSiegeReturns(activeSiege.Tick(BossGuild, dt));
         int aliveEnemies = 0;
         var toBreach = new List<ArenaEnemy>();
 
@@ -231,12 +258,12 @@ public sealed partial class ArenaBootstrap
             aliveEnemies++;
             if (!siegeEnemyMeta.TryGetValue(e, out var meta)) continue;
 
-            float distToPlayer = Player && Player.Alive ? FlatDistance(e.transform.position, Player.transform.position) : 999f;
+            bool engaged = SiegeDefenderNear(e.transform.position);
 
             if (activeSiege.Phase == SiegePhase.GateDefense)
             {
-                // Engaged closely by player -> stay in normal combat; otherwise push the gate / breach line.
-                if (distToPlayer > SiegeEngageRange)
+                // Engaged closely by a defender -> stay in normal combat; otherwise push the gate / breach line.
+                if (!engaged)
                 {
                     if (!activeSiege.GateBroken && e.transform.position.z > SiegeGateZ + 0.8f)
                     {
@@ -266,14 +293,14 @@ public sealed partial class ArenaBootstrap
                         Vector3 pos = e.transform.position;
                         pos.z -= SiegeEnemyMoveSpeed * 1.15f * dt;
                         e.transform.position = pos;
-                        if (pos.z <= SiegeBreachZ)
+                        if (pos.z <= -(Half - e.Radius) + SiegeBreachReach)
                             toBreach.Add(e);
                     }
                 }
             }
             else if (activeSiege.Phase == SiegePhase.TownDefense && siegeHouses.Count > 0)
             {
-                if (distToPlayer > SiegeEngageRange)
+                if (!engaged)
                 {
                     SiegeHouseNode nearest = siegeHouses[0];
                     float bestSq = (nearest.Position - e.transform.position).sqrMagnitude;
@@ -313,7 +340,8 @@ public sealed partial class ArenaBootstrap
             Enemies.Remove(e);
             Destroy(e.gameObject);
             aliveEnemies--;
-            Note(Loc.T("¡Un invasor cruzó al pueblo!", "An invader breached into town!"));
+            PushLootFeed(Loc.T("¡Un invasor cruzó al pueblo!", "An invader breached into town!"),
+                Loc.T($"Infiltrados: {activeSiege.BreachedEnemies.Count}", $"Breached: {activeSiege.BreachedEnemies.Count}"));
         }
 
         // Player fallen check.
@@ -334,20 +362,19 @@ public sealed partial class ArenaBootstrap
         }
 
         // Wave / Phase progression.
+        aliveEnemies = AdmitSiegeEnemies(aliveEnemies);
         if (aliveEnemies == 0)
         {
-            if (activeSiege.Phase == SiegePhase.GateDefense)
+            if (!activeSiege.Queue.Empty)
             {
-                if (activeSiege.CurrentWave < activeSiege.TotalWaves)
-                {
-                    siegeWaveDelay += dt;
-                    if (siegeWaveDelay >= 2.0f)
-                    {
-                        siegeWaveDelay = 0f;
-                        SpawnSiegeWave(activeSiege.CurrentWave + 1);
-                    }
-                }
-                else if (activeSiege.BreachedEnemies.Count > 0)
+                siegeWaveDelay += dt;
+                if (siegeWaveDelay < SiegeWaveDelay) return;
+                siegeWaveDelay = 0f;
+                if (activeSiege.Queue.TryNextWave(aliveEnemies)) AnnounceSiegeWave();
+            }
+            else if (activeSiege.Phase == SiegePhase.GateDefense)
+            {
+                if (activeSiege.BreachedEnemies.Count > 0)
                 {
                     activeSiege.AdvanceToTownPhase();
                     StartTownPhase();
@@ -385,16 +412,21 @@ public sealed partial class ArenaBootstrap
         BuildSiegeTownHouses();
         if (Player)
         {
-            Player.Heal(Player.MaxHealth);
-            Player.transform.position = new Vector3(0f, 0f, -2.5f);
+            // Fallen at the gate: Heal does nothing on the dead, so the player gets up whole in the plaza.
+            if (Player.Alive) Player.Heal(Player.MaxHealth);
+            else Player.Restore(TownPlaza, 0f);
+            Player.Teleport(TownPlaza);
         }
-        SpawnBreachedInvaders();
+        siegeArrivals = 0;
+        AdmitSiegeEnemies(standing: 0);
         Banner(Loc.T($"FASE 2: ¡DEFENSA DE LA CIUDAD! ({activeSiege.BreachedEnemies.Count} infiltrados)",
                      $"PHASE 2: TOWN DEFENSE! ({activeSiege.BreachedEnemies.Count} breached)"), 3.5f);
         Fx?.OverflowHorn();
     }
 
-    static string RetreatHint => Loc.T("[K] Retirarse (cuenta como derrota)", "[K] Retreat (counts as a defeat)");
+    static string RetreatHint => Loc.T("[K] Retirarse (cuenta como derrota) · [Esc] Pausa", "[K] Retreat (counts as a defeat) · [Esc] Pause");
+
+    string DefendersLine => Loc.T($"Defensores en pie: {SiegeDefenders}", $"Defenders standing: {SiegeDefenders}");
 
     void DrawSiegeHud()
     {
@@ -408,25 +440,27 @@ public sealed partial class ArenaBootstrap
         if (activeSiege.Phase == SiegePhase.GateDefense)
         {
             GUI.Label(new Rect(x, y, iw, 22f * s),
-                Loc.T($"ASEDIO · FASE 1 (PORTÓN) · Oleada {activeSiege.CurrentWave}/{activeSiege.TotalWaves}",
-                      $"SIEGE · PHASE 1 (GATE) · Wave {activeSiege.CurrentWave}/{activeSiege.TotalWaves}"), UiTheme.WindowTitle);
+                Loc.T($"ASEDIO · FASE 1 (PORTÓN) · Oleada {activeSiege.Queue.WaveNumber}/{activeSiege.Queue.TotalWaves}",
+                      $"SIEGE · PHASE 1 (GATE) · Wave {activeSiege.Queue.WaveNumber}/{activeSiege.Queue.TotalWaves}"), UiTheme.WindowTitle);
             y += 24f * s;
             string gateStr = activeSiege.WallLevel <= 0
                 ? Loc.T("Sin muralla (abierto)", "No wall (open)")
                 : Loc.T($"Portón: {activeSiege.GateHp:0}/{activeSiege.GateMaxHp:0} HP", $"Gate: {activeSiege.GateHp:0}/{activeSiege.GateMaxHp:0} HP");
-            GUI.Label(new Rect(x, y, iw, 20f * s), gateStr, UiTheme.WindowSmall);
+            GUI.Label(new Rect(x, y, iw, 20f * s), $"{gateStr} · {DefendersLine}", UiTheme.WindowSmall);
             y += 22f * s;
             GUI.Label(new Rect(x, y, iw, 20f * s),
-                Loc.T($"Infiltrados en pueblo: {activeSiege.BreachedEnemies.Count} · Bajas: {activeSiege.KilledAtGate}",
-                      $"Breached into town: {activeSiege.BreachedEnemies.Count} · Killed: {activeSiege.KilledAtGate}"), UiTheme.WindowSmall);
+                Loc.T($"Infiltrados en pueblo: {activeSiege.BreachedEnemies.Count} · Bajas: {activeSiege.KilledAtGate} · Faltan: {activeSiege.Queue.Waiting}",
+                      $"Breached into town: {activeSiege.BreachedEnemies.Count} · Killed: {activeSiege.KilledAtGate} · To come: {activeSiege.Queue.Waiting}"), UiTheme.WindowSmall);
             y += 22f * s;
             GUI.Label(new Rect(x, y, iw, 20f * s), RetreatHint, UiTheme.WindowSmall);
         }
         else if (activeSiege.Phase == SiegePhase.TownDefense)
         {
             GUI.Label(new Rect(x, y, iw, 22f * s),
-                Loc.T("ASEDIO · FASE 2 (DEFENSA DE LA CIUDAD)", "SIEGE · PHASE 2 (TOWN DEFENSE)"), UiTheme.WindowTitle);
-            y += 26f * s;
+                Loc.T($"ASEDIO · FASE 2 (CIUDAD) · Oleada {activeSiege.Queue.WaveNumber}/{activeSiege.Queue.TotalWaves}", $"SIEGE · PHASE 2 (TOWN) · Wave {activeSiege.Queue.WaveNumber}/{activeSiege.Queue.TotalWaves}"), UiTheme.WindowTitle);
+            y += 24f * s;
+            GUI.Label(new Rect(x, y, iw, 20f * s), $"{DefendersLine} · {Loc.T("Faltan", "To come")}: {activeSiege.Queue.Waiting}", UiTheme.WindowSmall);
+            y += 22f * s;
             GUI.Label(new Rect(x, y, iw, 20f * s),
                 Loc.T($"Daño a propiedad: {activeSiege.PropertyDamageCopper}c · Casas afectadas: {activeSiege.DamagedHomeOwners.Count}",
                       $"Property damage: {activeSiege.PropertyDamageCopper}c · Homes hit: {activeSiege.DamagedHomeOwners.Count}"), UiTheme.WindowSmall);
@@ -442,9 +476,13 @@ public sealed partial class ArenaBootstrap
                         ? Loc.T("PARTE DE ASEDIO · VICTORIA PERFECTA", "SIEGE REPORT · PERFECT VICTORY")
                         : Loc.T("PARTE DE ASEDIO · VICTORIA", "SIEGE REPORT · VICTORY")), UiTheme.WindowTitle);
             y += 30f * s;
+            string prize = activeSiege.Defeated
+                ? Loc.T($"Reputación: -{SiegeSession.DefeatReputationLoss}", $"Reputation: -{SiegeSession.DefeatReputationLoss}")
+                : Loc.T($"Recompensa: +{activeSiege.RewardCopper}c · +{activeSiege.RewardReputation} Rep · +{activeSiege.RewardShardCount} Fragmentos",
+                        $"Reward: +{activeSiege.RewardCopper}c · +{activeSiege.RewardReputation} Rep · +{activeSiege.RewardShardCount} Shards");
             GUI.Label(new Rect(x, y, iw, 110f * s),
-                Loc.T($"Detenidos en portón: {activeSiege.KilledAtGate}\nAbatidos en pueblo: {activeSiege.KilledInTown}\nFactura reparaciones: {activeSiege.GuildRepairCost}c\nRecompensa: +{activeSiege.RewardCopper}c · +{activeSiege.RewardReputation} Rep · +{activeSiege.RewardShardCount} Fragmentos\n\n[L] Volver al Gremio (Modo Descanso)",
-                      $"Stopped at gate: {activeSiege.KilledAtGate}\nCleared in town: {activeSiege.KilledInTown}\nRepair bill: {activeSiege.GuildRepairCost}c\nReward: +{activeSiege.RewardCopper}c · +{activeSiege.RewardReputation} Rep · +{activeSiege.RewardShardCount} Shards\n\n[L] Return to Guild (Rest Mode)"), UiTheme.WindowSmall);
+                Loc.T($"Detenidos en portón: {activeSiege.KilledAtGate}\nAbatidos en pueblo: {activeSiege.KilledInTown}\nFactura reparaciones: {activeSiege.GuildRepairCost}c\n{prize}\n\n[L] Volver al Gremio (Modo Descanso)",
+                      $"Stopped at gate: {activeSiege.KilledAtGate}\nCleared in town: {activeSiege.KilledInTown}\nRepair bill: {activeSiege.GuildRepairCost}c\n{prize}\n\n[L] Return to Guild (Rest Mode)"), UiTheme.WindowSmall);
         }
     }
 }

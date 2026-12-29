@@ -26,7 +26,7 @@ namespace AdventurersGuild.Core
         public static List<ViewerRankingRow> TopByLevel(IEnumerable<Adventurer> adventurers, int max = 5)
         {
             var list = (adventurers ?? Enumerable.Empty<Adventurer>())
-                .Where(a => a != null && !string.IsNullOrEmpty(a.ViewerId))
+                .Where(Guild.IsChatViewer)
                 .OrderByDescending(a => a.Rank)
                 .ThenByDescending(a => a.Level)
                 .ThenByDescending(a => a.Copper)
@@ -46,7 +46,7 @@ namespace AdventurersGuild.Core
         public static ViewerRankingRow? Richest(IEnumerable<Adventurer> adventurers)
         {
             var a = (adventurers ?? Enumerable.Empty<Adventurer>())
-                .Where(x => x != null && !string.IsNullOrEmpty(x.ViewerId))
+                .Where(Guild.IsChatViewer)
                 .OrderByDescending(x => x.Copper)
                 .FirstOrDefault();
             return a == null ? null : new ViewerRankingRow(a.ShownName, a.Rank, a.Level, a.Copper, "RICO");
