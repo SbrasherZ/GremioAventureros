@@ -13,19 +13,18 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
-| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 51 | Aprobados por Neon, listos para unir |
+| 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 53 | Aprobados por Neon, listos para unir |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
-| 52 doble clic y menús, 53 el aventurero en el pueblo, 54 final de los encargos | Por probar, en ese orden |
+| 54 final de los encargos, 55 comida guardada y reloj del pueblo, 56 mazmorra anunciada, 57 rival y Corona | Por probar, en ese orden: cada uno contiene al anterior |
 | 40, 43, 44 y 45 | Ideas aparte: están resumidas más abajo |
 
 ## Orden para unir (para Claude Opus)
-Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una. Con estos quince entra todo lo aprobado:
+Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
-**1, 5, 6, 8, 9, 30, 34, 36, 39, 41, 42, 47, 48, 49 y 51**
-
+- **Si el 57 está aprobado**, con estos diez entra todo: **1, 5, 6, 8, 9, 30, 36, 39, 47 y 57**.
+- **Si se une solo lo aprobado hasta el 53**: 1, 5, 6, 8, 9, 30, 34, 36, 39, 42, 47, 48, 52 y 53.
 - Los uní en memoria sobre `overhaul/v0.2.5` (d7ce8eb): no hay choques, y en cualquier orden queda el mismo resultado. Si la base avanza, hay que volver a mirarlo.
-- Cuando estén aprobados el 52, el 53 y el 54, la lista queda en **1, 5, 6, 8, 9, 30, 34, 36, 39, 42, 47, 48, 52 y 54**.
-- El 14 viene dentro de muchos de ellos (por ejemplo el 48 y el 51). Conviene que el autor mire antes el último Hobgoblin y el premio.
+- El 14 viene dentro de muchos de ellos (por ejemplo el 48, el 53 y el 57). Conviene que el autor mire antes el último Hobgoblin y el premio.
 - Los archivos `.cs` nuevos van sin `.meta`: Unity los crea al abrir el proyecto y hay que subirlos con la unión.
 - El 18 y las ideas (40, 43, 44 y 45) no se unen.
 
