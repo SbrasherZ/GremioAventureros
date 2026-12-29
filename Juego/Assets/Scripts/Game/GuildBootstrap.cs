@@ -306,6 +306,7 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.Errands = ArenaBootstrap.GetErrandLibrary();
         guild.Log = activityLog;
         guild.NeedsEvent += OnNeedsEvent;
+        guild.OutOn = OutOnContract;
         guild.EnsureTraits(); // older saves: from each one's user id or name
         guild.EnsureNames();  // and their surnames and aliases
         int effectiveHallSeed = save?.HallSeed ?? rng.Next();
@@ -697,6 +698,7 @@ public partial class GuildBootstrap : MonoBehaviour
         };
         guild.StockNewShop();
         guild.NeedsEvent += OnNeedsEvent;
+        guild.OutOn = OutOnContract;
         guild.ClassPending = holdArrivals;
         if (startBossTutorial) guild.StartBossTutorial();
         ResetTutorialState(startBossTutorial);
@@ -1149,6 +1151,7 @@ public partial class GuildBootstrap : MonoBehaviour
         int debtBefore = guild.Debt, units = guild.StockUnits;
         int collected = guild.SellResources();
         Log($"La Corona compró {SpanishText.Count(units - guild.StockUnits, "recurso", "recursos")} y pagó {Currency.Format(collected)}" + Withholding(debtBefore), LogTab.Sales);
+        if (guild.TakeOrderFilled() != null) Log(OrderFilledLine);
         Save();
     }
 

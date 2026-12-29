@@ -128,6 +128,11 @@ public partial class GuildBootstrap
     internal Adventurer[] OutOnMission() =>
         System.Array.ConvertAll(System.Array.FindAll(NpcsThisFrame(), n => n && n.Current == AdventurerNpc.State.OnMission), n => n.Data);
 
+    Mission OutOnContract(Adventurer a) =>
+        System.Array.Find(NpcsThisFrame(), n => n && n.Data == a && n.Current == AdventurerNpc.State.OnMission) is AdventurerNpc npc ? npc.Mission : null;
+
+    static string OrderFilledLine => Loc.T($"Pedido de la Corona cumplido (+{Guild.CrownOrderReputation} de reputación)", $"Crown order filled (+{Guild.CrownOrderReputation} reputation)");
+
     // With a mission but still on their way to the gate: a siege holds their departure.
     HashSet<Adventurer> StillLeaving() =>
         new HashSet<Adventurer>(NpcsThisFrame().Where(n => n && n.Mission != null && n.Current != AdventurerNpc.State.OnMission).Select(n => n.Data)

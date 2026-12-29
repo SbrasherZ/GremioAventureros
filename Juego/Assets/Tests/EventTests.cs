@@ -92,8 +92,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Guild.CrownOrderReputation, g.Reputation);
             Assert.AreEqual(basePelt, g.PriceToday(pelt));
 
+            Assert.AreEqual(pelt.Id, g.TakeOrderFilled(), "told at the sale");
             var dawn = g.Advance(Guild.DaySeconds, new Random(99), (r, d, n) => "Contrato");
-            Assert.AreEqual(pelt.Id, dawn.OrderFilled);
+            Assert.IsNull(dawn.OrderFilled, "and only once");
         }
 
         [Test]

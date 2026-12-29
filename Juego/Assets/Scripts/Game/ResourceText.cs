@@ -153,7 +153,16 @@ public static class ResourceText
         var r = guild.Story?.FindResource(item.ResourceId);
         if (r == null) return null;
         string fmt = Currency.Format(guild.PriceToday(r));
-        return Loc.IsEnglish ? $"Worth ~{fmt} each today" : $"Vale unos {fmt} c/u hoy";
+        return (Loc.IsEnglish ? $"Worth ~{fmt} each today" : $"Vale unos {fmt} c/u hoy") + OrderNote(guild, r);
+    }
+
+    // With a Crown order on, the day's price holds only for the units it still lacks.
+    public static string OrderNote(Guild guild, Resource r)
+    {
+        if (guild?.ActiveCrownOrder is not PriceEvent order || r == null || order.ResourceId != r.Id) return "";
+        int left = System.Math.Max(0, order.Wanted - order.Delivered);
+        string rest = Currency.Format(guild.PriceOn(r, guild.Day, withCrownOrder: false));
+        return Loc.T($"\nEse precio es por los {left} que pide la Corona; el resto, a {rest}", $"\nThat price is for the {left} the Crown still wants; the rest, at {rest}");
     }
 
     public static List<string> PurposeLines(Guild guild, GearItem item)

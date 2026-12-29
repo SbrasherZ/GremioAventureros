@@ -369,6 +369,7 @@ public partial class GuildBootstrap
             g.Corner = use == ResourceUse.Shop ? OnSaleCorner : use == ResourceUse.Crown && !Guild.IsGoods(r) ? Loc.T("para la Corona", "for the Crown") : null;
             g.CornerColor = use == ResourceUse.Crown ? HudKit.Gold : HudKit.Good;
             g.Kind = Loc.T($"{DisplayText.Of(r.Rarity)}\n{units} en el almacén", $"{DisplayText.Of(r.Rarity)}\n{units} in storage");
+            g.Text += ResourceText.OrderNote(guild, r);
             int move = Math.Min(Math.Min(units, StorageToBagUnits), guild.PlayerGear.RoomFor(r.Id));
             bool canteens = r.Id == ShowcaseTuning.CanteenId;
             if (canteens) move = Math.Max(0, Math.Min(move, ShowcaseTuning.CanteenCarry - guild.PlayerCanteens()));

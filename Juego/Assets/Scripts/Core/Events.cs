@@ -29,6 +29,14 @@ namespace AdventurersGuild.Core
         public readonly List<PriceEvent> Events = new List<PriceEvent>();
         string pendingOrderFilled;
 
+        // The order just filled by a sale, once: whoever sells tells it there and then, so a save before the dawn does not lose it.
+        public string TakeOrderFilled()
+        {
+            string id = pendingOrderFilled;
+            pendingOrderFilled = null;
+            return id;
+        }
+
         public PriceEvent ActiveCrownOrder => Events.Find(e => e != null && e.Kind == CrownOrderKind && e.EndDay >= Day);
 
         // Product of active event multipliers for this resource on that day. Wars, harvests and taxes plug in here later.

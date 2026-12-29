@@ -146,7 +146,7 @@ public partial class GuildBootstrap
                 Log(Loc.T("¡La corrupción de las mazmorras descuidadas trae una horda a las puertas! Hay que enfrentarla antes del próximo amanecer",
                           "Corruption from neglected dungeons brings a horde to the gate! It must be met before the next dawn"));
             if (dawn.OrderFilled != null)
-                Log($"Pedido de la Corona cumplido (+{Guild.CrownOrderReputation} de reputación)");
+                Log(OrderFilledLine);
             if (dawn.OrderExpired != null)
                 Log("El pedido de la Corona venció");
             if (dawn.OrderStarted != null && guild.ActiveCrownOrder is PriceEvent order)

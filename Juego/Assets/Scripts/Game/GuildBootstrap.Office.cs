@@ -500,7 +500,7 @@ public partial class GuildBootstrap
         HudKit.Well(new Rect(ox, crown.y + P(48f), P(84f), P(84f)), GearIcons.OfResource(order.ResourceId));
         HudKit.Text(new Rect(ox + P(102f), crown.y + P(48f), half, P(28f)), Capital(string.IsNullOrEmpty(wanted) ? order.ResourceId : wanted), 18f, HudKit.White, big: true);
         HudKit.Text(new Rect(ox + P(102f), crown.y + P(78f), half, P(22f)), Loc.T($"{order.Delivered} de {order.Wanted} entregados", $"{order.Delivered} of {order.Wanted} delivered"), 14.5f, HudKit.White);
-        HudKit.Text(new Rect(ox + P(102f), crown.y + P(102f), half, P(22f)), days == 1 ? Loc.T("queda 1 día", "1 day left") : Loc.T($"quedan {days} días", $"{days} days left"), 14.5f, HudKit.Danger);
+        HudKit.Text(new Rect(ox + P(102f), crown.y + P(102f), half, P(22f)), days == 0 ? Loc.T("vence hoy", "last day") : days == 1 ? Loc.T("queda 1 día", "1 day left") : Loc.T($"quedan {days} días", $"{days} days left"), 14.5f, HudKit.Danger);
     }
 
     // ---------- Purchases ----------
@@ -649,7 +649,7 @@ public partial class GuildBootstrap
                 Save();
             }
             HudKit.Tip(r, name, Loc.T($"En el almacén: {units}\nLa Corona paga {Currency.Format(guild.PriceToday(res))} por unidad\nEl gremio paga {Currency.Format(guild.BuyPrice(res))} a quien lo trae", $"In storage: {units}\nThe Crown pays {Currency.Format(guild.PriceToday(res))} each\nThe guild pays {Currency.Format(guild.BuyPrice(res))} to whoever brings it")
-                + (use == ResourceUse.Shop ? Loc.T("\nEstá a la venta en la tienda: se quita desde allí.", "\nIt is for sale at the shop: remove it there.") : ""));
+                + ResourceText.OrderNote(guild, res) + (use == ResourceUse.Shop ? Loc.T("\nEstá a la venta en la tienda: se quita desde allí.", "\nIt is for sale at the shop: remove it there.") : ""));
         });
     }
 
