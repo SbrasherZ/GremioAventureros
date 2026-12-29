@@ -29,12 +29,15 @@ namespace AdventurersGuild.Core
             if (copper < cost) return EnchantResult.NotEnoughCopper;
             copper -= cost;
             double chance = EnchantTuning.TemperSuccessChance[h.TemperLevel];
+            float before = WeaponHistoryRules.AppraisalValueMultiplier(weapon);
             if ((rng?.NextDouble() ?? 0.0) < chance)
             {
                 h.TemperLevel++;
+                WeaponHistoryRules.Reappraise(weapon, before);
                 return EnchantResult.Success;
             }
             if (!protectWithCrystal && h.TemperLevel > 0) h.TemperLevel--;
+            WeaponHistoryRules.Reappraise(weapon, before);
             return EnchantResult.FailedSafe;
         }
 

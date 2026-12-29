@@ -100,7 +100,7 @@ public class GuildSimulationTests : GuildSceneFixture
             {
                 string line = Log[logRead];
                 if (line.StartsWith("   ") && logRead > 0 && Log[logRead - 1].Contains("nocturna") && nightReports.Count < 8) nightReports.Add(Log[logRead - 1] + "\n" + line);
-                var dawn = Regex.Match(line, @"^Amanece el día (\d+): la Corona trae (\d+) contratos");
+                var dawn = Regex.Match(line, @"^Amanece el día (\d+): la Corona trae (\d+) contratos?");
                 if (dawn.Success)
                 {
                     dawns++;
