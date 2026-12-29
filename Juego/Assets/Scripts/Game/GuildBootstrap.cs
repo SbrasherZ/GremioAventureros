@@ -414,7 +414,9 @@ public partial class GuildBootstrap : MonoBehaviour
             if (awayByAdventurer.TryGetValue(a, out var npcs))
                 npcs.Add(npc);
         }
-        double outing = Outing.PendingReturn?.Outing != null ? Outing.PendingReturn.ElapsedSeconds : 0; // the others' road went on too
+        // The others' road went on too, as long as the town's clock will: an errand settled in person takes its full hours.
+        var back = Outing.PendingReturn;
+        double outing = back?.Outing == null ? 0 : back.Outing.Errand != null && !back.Abandoned ? ErrandBoardTuning.ElapsedOutingSeconds(back.Outing.Errand, back.ElapsedSeconds) : back.ElapsedSeconds;
         foreach (var (aw, npcs) in awayGroups)
         {
             var partyList = (aw.Mission.IsDungeon || aw.Mission.MinParty > 1 || npcs.Count > 1) ? npcs : null;
@@ -920,7 +922,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             CloseHoloImmediate();
             CancelPlayerCooking();
-            Save();
+            if (!SavedForSure()) return; // the hall boots from the disk on the way back
             ArenaBootstrap.BossGear = guild.PlayerGear;
             ArenaBootstrap.BossGuild = guild;
             ArenaBootstrap.BossLook = guild.PlayerLook;
@@ -2892,7 +2894,7 @@ public partial class GuildBootstrap : MonoBehaviour
             : Loc.T($"¡Pueblo defendido! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} de reputación, reparaciones {Currency.Format(siege.GuildRepairCost)}",
                     $"Town defended! +{Currency.Format(siege.RewardCopper)}, +{siege.RewardReputation} reputation, repairs {Currency.Format(siege.GuildRepairCost)}"));
         if (guild.Rank > rankBefore) Promote();
-        AdvanceDay((float)siege.Seconds); // the horde is gone: a dawn on the way does not find it at the gate
+        AdvanceOutingTime(siege.Seconds); // the horde is gone: a dawn on the way does not find it at the gate
         foreach (var npc in NpcsThisFrame()) // back while it lasted: what they did out there first, then their wounds
             if (npc && npc.Mission != null && siege.OnTheRoad.Contains(npc.Data.Name) && npc.RemainingMissionSeconds <= 0f)
             {

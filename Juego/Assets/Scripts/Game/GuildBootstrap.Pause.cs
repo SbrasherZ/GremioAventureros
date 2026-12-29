@@ -1087,9 +1087,16 @@ public partial class GuildBootstrap
         };
     }
 
+    bool quitUnsaved; // told that the game cannot be saved: a second press leaves all the same
+
     void QuitGame()
     {
-        Save();
+        if (!SavedForSure() && !quitUnsaved)
+        {
+            quitUnsaved = true;
+            HudKit.Toast(Loc.T("No se pudo guardar. Vuelve a pulsar Salir para irte sin guardar.", "The game could not be saved. Press Quit again to leave without saving."), good: false);
+            return;
+        }
         ClosePauseMenu();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;

@@ -496,7 +496,7 @@ namespace AdventurersGuild.Core
         }
 
         // At dawn the travelling merchant buys whatever the adventurers still hold in their packs and home chests (except
-        // materials kept for an unstarted house), cheaply (MerchantPrice): nothing piles up. The money comes from outside.
+        // materials kept for an unstarted house and the food they gathered to eat), cheaply (MerchantPrice): nothing piles up. The money comes from outside.
         // Never touches shop deposits or sale lists.
         void MerchantBuysPacks(Dawn dawn)
         {
@@ -509,8 +509,9 @@ namespace AdventurersGuild.Core
                 foreach (var id in ids)
                 {
                     int keep = id == WoodId ? woodNeed : id == StoneId ? stoneNeed : 0;
+                    int toEat = ForagedToKeep(a, id); // in the pack, which is what they eat from
                     int owned = Owned(a, id);
-                    int sell = Math.Max(0, owned - keep);
+                    int sell = Math.Max(0, owned - keep - toEat);
                     if (sell == 0) continue;
                     var r = Story.FindResource(id);
                     if (r != null && (r.Crafted || !string.IsNullOrEmpty(r.Goods))) continue;
@@ -519,7 +520,7 @@ namespace AdventurersGuild.Core
                     a.Copper += pay;
                     dawn.MerchantPaid += pay;
                     dawn.MerchantUnits += sell;
-                    int fromPack = Math.Min(sell, PackCount(a, id));
+                    int fromPack = Math.Min(sell, PackCount(a, id) - toEat);
                     if (fromPack > 0) Take(a.Pack, id, fromPack);
                     if (sell > fromPack && home != null) Take(home.Chest, id, sell - fromPack);
                 }

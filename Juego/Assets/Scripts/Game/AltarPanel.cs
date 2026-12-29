@@ -228,7 +228,7 @@ public sealed class AltarPanel : GuildPanel
             goods.Add(g.Can(Loc.T("Mirar con la lupa", "Look through the lens"), () =>
                 CraftingMinigameHud.Open(new AppraiserLensSession(level, rng.Next()), $"{DisplayText.Of(MainJob.Appraiser)} · {DisplayText.WeaponName(weapon)}", done =>
                 {
-                    if (!guild.AppraiseByHand(weapon, done.NormalizedScore, crystals, rng)) return;
+                    if (!guild.AppraiseByHand(weapon, done.NormalizedScore, crystals, rng)) { HudKit.Toast(Loc.T("Esa arma ya está tasada", "That weapon is already appraised"), good: false); return; }
                     HudKit.Reveal(HudKit.Scene.Magic, null, GearIcons.OfWeapon(weapon), $"≈{Currency.Format(weapon.AppraisedValue.Value)}", DisplayText.WeaponName(weapon), WeaponModel.RarityColor[(int)weapon.Rarity], CraftingMinigameHud.StarsOf(done.Quality));
                     GuildSfx.PlayGachaChime(weapon.Rarity);
                     hall.TellTradeLevel(MainJob.Appraiser, level);

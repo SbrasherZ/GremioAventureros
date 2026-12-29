@@ -418,6 +418,21 @@ namespace AdventurersGuild.Core.Tests
 
         static int Packed(Adventurer a) => Guild.ForagedFoods.Sum(id => Guild.PackCount(a, id));
 
+        // "Guardan 4 para comer": the dawn merchant, who empties the packs, leaves them that food.
+        [Test]
+        public void TheMerchantOfTheDawnLeavesThemTheFoodTheyKeep()
+        {
+            var g = NewGuild(100000);
+            var a = new Adventurer("Mira") { Traits = new System.Collections.Generic.List<string>(), Bread = 5, Water = 5 };
+            g.Adventurers.Add(a);
+            g.Advance(0, new Random(1), (r, d, n) => "Contrato");
+            a.Pack[ForestLootTuning.AppleId] = NeedsTuning.KeepForaged + 2;
+            Dawn dawn = null;
+            for (int i = 0; i < 48 && dawn == null; i++) dawn = g.Advance(Guild.DaySeconds / 48, new Random(1), (r, d, n) => "Contrato");
+            Assert.IsNotNull(dawn);
+            Assert.AreEqual((2, NeedsTuning.KeepForaged), (dawn.MerchantUnits, Guild.PackCount(a, ForestLootTuning.AppleId)));
+        }
+
         [Test]
         public void EveryFruitAndVegetableOfTheGameIsForagedAndFillsAnNpcLikeThePlayer()
         {

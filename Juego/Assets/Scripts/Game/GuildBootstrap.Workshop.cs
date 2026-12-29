@@ -241,7 +241,7 @@ public partial class GuildBootstrap
         goods.Add(seal.Can(ByHand, () => CraftingMinigameHud.Open(new AlchemistCauldronSession(level, 1, rng.Next()), $"{DisplayText.Of(MainJob.Alchemist)} · {seal.Name}", done =>
         {
             int made = guild.PayIntoPack(SealBrewCost, CoreRules.PurifierSealId, 1 + ((AlchemistCauldronSession)done).BonusUnits), before = guild.PlayerMainJobLevel(MainJob.Alchemist);
-            if (made <= 0) return;
+            if (made <= 0) { HudKit.Toast(WorkBlocked, good: false); return; }
             guild.GainPlayerMainJobExperience(MainJob.Alchemist, 20);
             RevealBrew(CoreRules.PurifierSealId, made, done);
             TellTradeLevel(MainJob.Alchemist, before);
