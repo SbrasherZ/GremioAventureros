@@ -85,6 +85,14 @@ public partial class GuildBootstrap
         tavernMessObjects[m.Id] = go;
     }
 
+    void ResetTavernService()
+    {
+        foreach (var go in tavernMessObjects.Values)
+            if (go) Destroy(go);
+        tavernMessObjects.Clear();
+        TavernService.Reset();
+    }
+
     void SyncTavernMessVisuals()
     {
         foreach (var m in TavernService.Messes)
