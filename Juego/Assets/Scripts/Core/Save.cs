@@ -690,7 +690,7 @@ namespace AdventurersGuild.Core
         {
             using var stream = new MemoryStream();
             Serializer.WriteObject(stream, data);
-            return Encoding.UTF8.GetString(stream.ToArray());
+            return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length); // no second copy of the whole save
         }
 
         // Throws for corrupt or truncated text and for a version newer than this build understands.

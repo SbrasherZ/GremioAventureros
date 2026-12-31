@@ -191,6 +191,7 @@ public partial class GuildBootstrap
     {
         if (showMainMenu && slot == CurrentSaveSlot && loadedFromSave) { CloseMainMenuAndResume(); return; } // already the one loaded
         if (GameInPlay && slot != CurrentSaveSlot && !SavedForSure()) return; // the game left behind stays in its own slot; reloading the one in play rolls back to its last save
+        if (saveTimer.Pending) Save(); // which holds what was waiting to be written
         UseSaveSlot(slot);
         Time.timeScale = 1f;
         Paused = false;
