@@ -251,7 +251,7 @@ public sealed partial class ArenaBootstrap
         int worms = Random.Range(FishingTuning.WormsMin, FishingTuning.WormsMax + 1);
         int carried = BossGear != null ? BossGear.AddResource(FishingTuning.BaitId, worms, Rarity.Common) : worms;
         GameAudio.Play(Snd.Pickup);
-        Floating(OnGround(spot.at, 0.6f), $"+{carried} lombrices", ForestGameTuning.PickupBarColor);
+        Floating(OnGround(spot.at, 0.6f), Loc.T($"+{carried} lombrices", $"+{carried} worms"), ForestGameTuning.PickupBarColor);
         Note(carried > 0 ? $"Cavaste: {carried} lombrices (carnada)" : "La mochila está llena: no caben las lombrices");
         if (spot.go) Destroy(spot.go);
         wormSpots.RemoveAt(near);

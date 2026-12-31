@@ -50,10 +50,16 @@ namespace AdventurersGuild.Core
 
         public (ChatTone tone, string moment) ApplyChat(Adventurer a, Adventurer b, Random rng)
         {
-            LastToldMemory = null;
             ChatTone tone = RollTone(a, b, rng);
+            return (tone, ApplyChat(a, b, tone, rng));
+        }
+
+        // rng: with it, whoever speaks may tell something they lived (the hall's talks); null, never.
+        public string ApplyChat(Adventurer a, Adventurer b, ChatTone tone, Random rng = null)
+        {
+            LastToldMemory = null;
             string moment = ApplyChatCore(a, b, tone);
-            if (a != null && b != null && a != b && tone != ChatTone.Negative && rng.NextDouble() < MemoryBook.GossipChance)
+            if (rng != null && a != null && b != null && a != b && tone != ChatTone.Negative && rng.NextDouble() < MemoryBook.GossipChance)
             {
                 var memory = a.Memories.Pick(b.Name, Day, rng);
                 if (memory != null)
@@ -63,14 +69,6 @@ namespace AdventurersGuild.Core
                     LastToldMemory = memory;
                 }
             }
-            RecordChatMemory(a, b, tone);
-            return (tone, moment);
-        }
-
-        public string ApplyChat(Adventurer a, Adventurer b, ChatTone tone)
-        {
-            LastToldMemory = null;
-            string moment = ApplyChatCore(a, b, tone);
             RecordChatMemory(a, b, tone);
             return moment;
         }

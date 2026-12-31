@@ -948,16 +948,6 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         return go;
     }
 
-    static Transform Ball(Transform parent, string name, Finish f)
-    {
-        var k = new FurnitureKit(0, null);
-        k.Ball(f, Vector3.zero, Vector3.one);
-        var go = k.Build(name);
-        go.transform.SetParent(parent, false);
-        NoShadows(go);
-        return go.transform;
-    }
-
     // Unit length along +z, from the nock (in the drawing hand) to the head.
     static void NoShadows(GameObject go)
     {

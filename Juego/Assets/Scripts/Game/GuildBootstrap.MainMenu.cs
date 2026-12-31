@@ -20,7 +20,6 @@ public partial class GuildBootstrap
     const float MainMenuVersionWidth = 120f;
     const float MainMenuVersionHeight = 26f;
     const float MainMenuEdgeMargin = 16f;
-    const float MainMenuSubPad = 40f;
 
     static readonly Color MainMenuBgTopColor = new Color(0.05f, 0.12f, 0.24f, 1f);
     static readonly Color MainMenuBgBottomColor = new Color(0.015f, 0.025f, 0.05f, 1f);
@@ -166,6 +165,8 @@ public partial class GuildBootstrap
         return true;
     }
 
+    bool saveSetAside; // the save of this slot could not be read when the hall started
+
     void DrawMainMenu()
     {
         if (!showMainMenu) return;
@@ -204,9 +205,25 @@ public partial class GuildBootstrap
         float btnH = Mathf.Round(MainMenuButtonHeight * s);
         float gap = Mathf.Round(MainMenuButtonGap * s);
         float wantH = MainMenuRowCount * btnH + (MainMenuRowCount - 1) * gap + UiTheme.Window.padding.vertical + Mathf.Round(MainMenuColumnSlack * s);
-        float colH = Mathf.Min(wantH, Screen.height - subY - subH - MainMenuSubPad);
-        float colY = Mathf.Max(subY + subH + Mathf.Round(MainMenuSubTopGap * s), (Screen.height - colH) * 0.5f + Mathf.Round(24f * s));
+        float highest = subY + subH + Mathf.Round(MainMenuSubTopGap * s), room = Screen.height - highest - MainMenuEdgeMargin;
+        if (wantH > room) // large text on a small screen: lower buttons, so that Quit is always in sight
+        {
+            float fixedH = UiTheme.Window.padding.vertical, fit = Mathf.Max(0.5f, (room - fixedH) / (wantH - fixedH));
+            btnH = Mathf.Floor(btnH * fit);
+            gap = Mathf.Floor(gap * fit);
+        }
+        float colH = Mathf.Min(wantH, room);
+        float colY = Mathf.Clamp((Screen.height - colH) * 0.5f + Mathf.Round(24f * s), highest, highest + room - colH);
         var colArea = new Rect(left, colY, colW, colH);
+
+        if (saveSetAside)
+        {
+            var lost = new GUIContent(loadedFromSave
+                ? Loc.T("La última partida guardada no se pudo leer. Se cargó la anterior, y la otra quedó aparte, en la misma carpeta.", "The last save could not be read. The one before it was loaded, and the other was set aside in the same folder.")
+                : Loc.T("La partida guardada no se pudo leer: está dañada o es de una versión más nueva. Quedó aparte, en la misma carpeta.", "The save could not be read: it is damaged or from a newer version. It was set aside in the same folder."));
+            float lostW = Mathf.Min(Mathf.Round(420f * s), Screen.width - left - colW - 2f * MainMenuEdgeMargin);
+            if (lostW > 0f) GUI.Label(new Rect(left + colW + MainMenuEdgeMargin, colY, lostW, Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(lost, lostW)) + 2f), lost, UiTheme.WindowSmall);
+        }
 
         GUILayout.BeginArea(colArea);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(colW));

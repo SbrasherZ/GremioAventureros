@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -86,5 +87,44 @@ public class OneCounterTests : GuildSceneFixture
             Assert.IsFalse(inside, $"customer {i} was sent into the pillar at {spot}");
             Npcs()[i].SetCounterSpot(spot);
         }
+    }
+
+    // Taking the counter away sends home whoever waits there: their papers go back to the board and nothing is lost.
+    [UnityTest, Timeout(60000)]
+    public IEnumerator TakingTheCounterAwayFreesWhoeverWaitedThere()
+    {
+        PutBossAt(new Vector3(6f, 1.1f, 3f));
+        yield return null;
+        foreach (var npc in Npcs()) Game.RequestMission(npc);
+        Assert.Greater(Game.WaitingCount, 0);
+        int reputation = Game.Guild.Reputation;
+        const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Instance;
+        int counter = (int)typeof(GuildBootstrap).GetProperty("PlacedCounter", Any).GetValue(Game);
+        typeof(GuildBootstrap).GetMethod("RemovePlacedPiece", Any).Invoke(Game, new object[] { counter });
+        Assert.IsFalse(GuildHall.HasCounterPlaced);
+        Assert.AreEqual(0, Game.WaitingCount);
+        Assert.IsEmpty(Game.Guild.Reserved, "their papers are back on the board");
+        Assert.AreEqual(reputation, Game.Guild.Reputation);
+        yield return null;
+        Assert.AreEqual(0, Game.WaitingCount);
+    }
+
+    // The Boss's desk is measured with its chair, as it will stand: else it was dropped on the next load.
+    [UnityTest, Timeout(60000)]
+    public IEnumerator TheDesksPreviewCountsItsChair()
+    {
+        PutBossAt(new Vector3(6f, 1.1f, 3f));
+        yield return null;
+        const float Behind = 1.5f; // the crate touches the chair, not the desk
+        for (float x = -6f; x <= 6f; x += 1f)
+            for (float z = 0f; z <= 8f; z += 1f)
+            {
+                var spot = new Vector3(x, 0f, z);
+                if (!Game.CanFitDecorationLikeBoss(FurnitureType.BossDesk, spot, 0f, snap: false)
+                    || !Game.TryPlaceDecorationLikeBoss(FurnitureType.Crate, spot + Vector3.forward * Behind, 0f, out _, snap: false)) continue;
+                Assert.IsFalse(Game.CanFitDecorationLikeBoss(FurnitureType.BossDesk, spot, 0f, snap: false));
+                yield break;
+            }
+        Assert.Fail("no free spot for a desk");
     }
 }

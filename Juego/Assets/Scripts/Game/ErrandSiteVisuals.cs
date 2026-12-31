@@ -247,7 +247,6 @@ public sealed partial class ErrandSiteVisuals : MonoBehaviour
     readonly List<HerdSheep> allSheep = new List<HerdSheep>();
     readonly List<GameObject> allSiteObjects = new List<GameObject>();
 
-    public IReadOnlyList<HerdSheep> Sheep => allSheep;
     public Vector3 PenWorldCenter => penCenter;
     public GameObject CorralObject { get; private set; }
     public Transform EscortMerchantTransform => escort?.MerchantTransform;

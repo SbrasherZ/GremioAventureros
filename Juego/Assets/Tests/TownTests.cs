@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+#if UNITY_5_3_OR_NEWER
 using Object = UnityEngine.Object;
+#endif
 using Random = System.Random;
 
 namespace AdventurersGuild.Core.Tests
@@ -14,6 +16,41 @@ namespace AdventurersGuild.Core.Tests
     {
         static NarrativeData RealData() =>
             NarrativeData.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "Resources", "Narrativa.json")));
+
+        // The return line says "they keep N (they wait for the Boss at the counter)": it counted what had just been sold for want of room.
+        [Test]
+        public void WhatTheReturnLineSaysTheyKeepIsStillInTheirPack()
+        {
+            var g = new Guild { Copper = 1000, Story = RealData(), CounterApprovalNeeded = true };
+            var a = new Adventurer("Mira") { Water = 1, Traits = new List<string>() };
+            g.Adventurers.Add(a);
+            a.Pack[Guild.WoodId] = 8;
+            var h = new Haul();
+            h.Items.Add((g.Story.FindResource(Guild.StoneId), 8));
+            g.HandIn(h, new[] { a });
+
+            Assert.IsTrue(h.AwaitsBoss);
+            Assert.AreEqual(a.Pack.Values.Sum(), h.Kept);
+            Assert.AreEqual(16, h.Kept + h.SoldAway);
+            Assert.Greater(h.SoldAway, 0);
+        }
+
+        // Four apples to eat and nine hides that wait for the Boss: what does not fit is hides, not the food the line says they keep.
+        [Test]
+        public void WhatDoesNotFitGoesBeforeTheFoodTheyKeep()
+        {
+            var g = new Guild { Copper = 5000, Story = RealData(), CounterApprovalNeeded = true };
+            var a = new Adventurer("Mira") { Traits = new List<string>() };
+            g.Adventurers.Add(a);
+            a.Pack[ForestLootTuning.AppleId] = NeedsTuning.KeepForaged;
+            var h = new Haul();
+            h.Items.Add((g.Story.FindResource("piel_lobo"), 9));
+            g.HandIn(h, new[] { a });
+
+            Assert.AreEqual((NeedsTuning.KeepForaged, NeedsTuning.KeepForaged), (h.ToEat, a.Pack[ForestLootTuning.AppleId]));
+            Assert.Greater(h.SoldAway, 0);
+            Assert.AreEqual(9, h.Kept + h.SoldAway);
+        }
 
         [Test]
         public void EveryEnemyAndDropOfTheDataNamesAResourceWithAPrice()
@@ -37,7 +74,7 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < 200; i++)
             {
                 var j = g.Gather(new Mission("Encargo", Rank.F, false, 100), 1, MissionResult.Success, rng);
-                job += j.Units;
+                job += j.Items.Where(x => x.resource.Id == j.Enemy.Drop || x.resource.Id == j.Place.Drop).Sum(x => x.units); // the food is on top (CookingTests)
                 var d = g.Gather(new Mission("Mazmorra", Rank.F, true, 400), 4, MissionResult.Success, rng);
                 dungeon += d.Units;
                 failed += g.Gather(new Mission("Mazmorra", Rank.F, true, 400), 4, MissionResult.Failure, rng).Units;
@@ -80,6 +117,27 @@ namespace AdventurersGuild.Core.Tests
             int sale = 20 * g.PriceToday(pelt);
             Assert.AreEqual(sale - sale / 4, g.SellResources());
             Assert.AreEqual(1000 - sale / 4, g.Debt);
+        }
+
+        // The storeroom's button reads «No venderlo a la Corona»: what it marks stays, whatever sells the rest.
+        [Test]
+        public void WhatIsMarkedNotToBeSoldStaysInTheStoreroom()
+        {
+            var g = new Guild { Story = RealData(), Seed = 99, Day = 3 };
+            g.Stock[Guild.WoodId] = 90;
+            g.Stock["gel_slime"] = 10;
+            g.Stock[ShowcaseTuning.TorchId] = 5; // goods, never the Crown's
+            g.SetUse(Guild.WoodId, ResourceUse.NotBought);
+            int gel = 10 * g.PriceToday(g.Story.FindResource("gel_slime"));
+            Assert.AreEqual((gel, 10), (g.SaleValue, g.SaleUnits), "what the button promises");
+            Assert.AreEqual(gel, g.SellResources());
+            Assert.AreEqual((90, 5), (g.Stock[Guild.WoodId], g.Stock[ShowcaseTuning.TorchId]));
+            Assert.AreEqual((0, 0, 0), (g.SaleValue, g.SaleUnits, g.SellResources()));
+
+            g.SetUse(Guild.WoodId, ResourceUse.Crown);
+            Assert.AreEqual(90, g.SaleUnits);
+            Assert.Greater(g.SellResources(), 0, "and it sells again when told to");
+            Assert.IsFalse(g.Stock.ContainsKey(Guild.WoodId));
         }
 
         // The resources belong to whoever brought them: the guild buys them at BuyShare of today's Crown price, the money going
@@ -769,6 +827,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(ChatCommand.Plot, ChatCommands.Parse("!casa", out _));
         }
 
+#if UNITY_5_3_OR_NEWER
         // ---------- The town's generated pieces (Game layer) ----------
 
         static string Fingerprint(GameObject piece) => string.Join("|", piece.GetComponentsInChildren<MeshFilter>().Select(f =>
@@ -921,5 +980,6 @@ namespace AdventurersGuild.Core.Tests
                 }
             }
         }
+#endif
     }
 }

@@ -59,7 +59,7 @@ namespace AdventurersGuild.Core.Tests
             foreach (MainJob job in Enum.GetValues(typeof(MainJob))) g.SetBossMainJobLevel(job, 20);
             foreach (var job in new[] { GatherJob.Miner, GatherJob.Woodcutter, GatherJob.Fisher }) g.GainPlayerJobExperience(job, 5000);
             foreach (var l in GuildLicenseCatalog.All) g.UnlockedLicenses.Add(l.License);
-            foreach (var a in g.Adventurers) g.Homes.Add(new Home { Owner = a });
+            foreach (var a in g.Adventurers) g.Homes.Add(new Home { Owner = a, Stage = HomeStage.Cottage });
             var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 3, null, Rarity.Common);
             WeaponHistoryRules.Ensure(sword).TemperLevel = WeaponHistoryRules.MaxTemperLevel;
             g.PlayerGear.TryAddToBackpack(GearItem.OfWeapon(sword));

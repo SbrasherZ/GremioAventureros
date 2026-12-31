@@ -17,45 +17,14 @@ public partial class GuildBootstrap
     const float InventoryMenuWidth = 1040f;
     const float InventoryMenuHeight = 640f;
     const float InventoryScreenMargin = 40f;
-    Rect inventoryArea; // where the window was last drawn
     const float InventoryHudGap = 6f; // between the window and the top sign, and the item bar
     const float InventoryDoubleClickSeconds = 0.35f;
     const float InventoryErrorSeconds = 3f;
-    const float InventorySectionGap = 14f;
-    const float InventoryColGap = 10f;
     const float InventoryRowGap = 6f;
-    const float InventorySmallGap = 4f;
-    const float InventoryTitleHeight = 28f;
     const float InventoryTabBarHeight = 28f;
-    const float InventorySectionHeaderHeight = 20f;
-    const float InventoryInfoRowHeight = 18f;
-    const float InventoryInfoPadH = 8f;
-    const float InventoryInfoPadV = 5f;
-    const float InventoryInfoLeftLabelWidth = 96f;
-    const float InventoryInfoRightLabelWidth = 58f;
-    const float InventorySlotSize = 54f;
-    const float InventorySlotGap = 7f;
-    const float InventorySlotMinSize = 28f;
-    const float InventoryMinPreviewWidth = 160f;
     const float InventoryIconPadding = 2f;
     const float InventoryCellStripHeight = 14f;
     const float InventoryCellBorderInset = 2f;
-    const float InventoryModeToggleHeight = 22f;
-    const float InventoryModeToggleWidth = 180f;
-    const float InventoryStatsBoxHeight = 104f;
-    const float InventoryStatRowHeight = 18f;
-    const float InventoryStatsPadH = 8f;
-    const float InventoryStatsPadV = 5f;
-    const float InventoryStatsHeaderGap = 2f;
-    const float InventoryPlaceholderHeadingHeight = 24f;
-    const float InventoryPlaceholderDescHeight = 28f;
-    const float InventoryBackpackMaxCellSize = 60f;
-    const float InventoryBackpackMinCellSize = 24f;
-    const float InventoryBackpackCellGap = 5f;
-    const float InventoryBackpackGridHeightShare = 0.62f;
-    const float InventoryBackpackMinSummaryHeight = 48f;
-    const float InventoryErrorLineHeight = 18f;
-    const float InventorySelectionBorder = 2f;
     const float InventoryTooltipWidth = 320f;
     const float InventoryTextTooltipWidth = 420f;
     const float InventoryTooltipPadding = 10f;
@@ -77,25 +46,15 @@ public partial class GuildBootstrap
     const int InventorySocketRingTexSize = 24;
     const float InventorySocketRingOuterRadius = 10.5f;
     const float InventorySocketRingInnerRadius = 7.2f;
-    const float InventoryPageWidthShare = 596f / 1002f;
     const float InventoryCompareEpsilon = 0.05f;
-    const float InventorySidesButtonWidth = 46f; // the "Ambas / Izq. / Der." option beside the Medias slot
-    const float InventoryAccessoryPairGap = 28f; // between the Medias group and the Guantes slot
     const float InventorySwatchHeight = 5f; // the crafter's knit colour above a stockings name strip
-    const int InventoryCellAbbrevMaxChars = 5;
-    const int InventoryCellAbbrevTrimChars = 4;
 
     static readonly Color InventoryDimColor = new Color(0.70f, 0.74f, 0.78f, 0.75f);
-    static readonly Color InventoryPlaceholderActiveTabColor = new Color(0.62f, 0.78f, 0.88f, 0.80f);
-    static readonly Color InventoryCellStripColor = new Color(0.04f, 0.06f, 0.10f, 0.82f);
     static readonly Color InventoryErrorColor = new Color(1f, 0.38f, 0.38f, 1f);
     static readonly Color InventoryBetterColor = new Color(0.35f, 0.95f, 0.45f, 1f);
     static readonly Color InventoryWorseColor = new Color(1f, 0.38f, 0.38f, 1f);
     static readonly Color InventoryTooltipDividerColor = new Color(1f, 1f, 1f, 0.16f);
     static readonly Color InventoryTooltipSocketRingColor = new Color(0.70f, 0.74f, 0.78f, 0.55f);
-    static readonly Color InventoryDisabledSlotTileColor = new Color(0.05f, 0.08f, 0.13f, 0.72f);
-    static readonly Color InventoryDisabledSlotBorderColor = new Color(0.45f, 0.58f, 0.72f, 0.45f);
-    static readonly Color InventoryDisabledSlotLabelColor = new Color(0.68f, 0.74f, 0.82f, 0.65f);
 
     static readonly string[] InventoryModeNames = { "Combate", "Civil" };
     static readonly string[] InventoryModeNamesEn = { "Combat", "Civilian" };
@@ -117,7 +76,6 @@ public partial class GuildBootstrap
     // Rarity initials matching DisplayText.Of(Rarity) for colour-blind readability: Comun, PocoComun, Raro, Epico, Legendario, Mitico.
     static readonly string[] InventoryRarityLetters = { "C", "P", "R", "E", "L", "M" };
     static readonly string[] InventoryRarityLettersEn = { "C", "U", "R", "E", "L", "M" };
-    static readonly HiddenStat[] AllHiddenStats = (HiddenStat[])Enum.GetValues(typeof(HiddenStat));
     static readonly WeaponFamily[] TestWeaponPriority =
     {
         WeaponFamily.Sword, WeaponFamily.Shield, WeaponFamily.Bow, WeaponFamily.Crossbow, WeaponFamily.Staff,
@@ -162,7 +120,7 @@ public partial class GuildBootstrap
     GUIStyle inventoryStatLeftStyle, inventoryStatRightStyle, inventoryErrorStyle;
     GUIStyle inventoryTipTitleStyle, inventoryTipBodyStyle, inventoryTipStatStyle, inventoryTipHeadingStyle, inventoryTipHintStyle;
     GUIStyle inventoryBoxHeadingStyle, inventoryMoneyStyle, inventoryCenteredHeadingStyle;
-    GUIStyle inventoryDimNoteStyle, inventoryTabButtonStyle, inventoryModeButtonStyle, inventoryTinyButtonStyle;
+    GUIStyle inventoryDimNoteStyle, inventoryModeButtonStyle, inventoryTinyButtonStyle;
     int inventoryStylesVersion = -1;
 
     bool InventoryMenuOpen(Keyboard keyboard)
@@ -184,7 +142,7 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (guild != null && !building && !counterMode && !(BossRole && AtCounterFacing) && !(AtCounter && HasCounterRequest)
+        if (guild != null && !building && !counterMode
             && openShop == null && !showContractsMenu && !showShowcaseMenu
             && tabPressed)
         {
@@ -250,7 +208,6 @@ public partial class GuildBootstrap
         int cellSize = Mathf.RoundToInt(10f * s);
         int infoSize = Mathf.RoundToInt(12f * s);
         int modeSize = Mathf.RoundToInt(12f * s);
-        int tabSize = Mathf.RoundToInt(13f * s);
         int tipBodySize = Mathf.RoundToInt(13f * s);
         int tipTitleSize = Mathf.RoundToInt(15f * s);
 
@@ -449,15 +406,6 @@ public partial class GuildBootstrap
         };
         SetInventoryStyleTextColor(inventoryDimNoteStyle, InventoryDimColor);
 
-        inventoryTabButtonStyle = new GUIStyle(UiTheme.Button)
-        {
-            fontSize = tabSize,
-            wordWrap = false,
-            clipping = TextClipping.Clip,
-            richText = false,
-            padding = new RectOffset(4, 4, 2, 2),
-        };
-
         inventoryModeButtonStyle = new GUIStyle(UiTheme.Button)
         {
             fontSize = modeSize,
@@ -633,7 +581,6 @@ public partial class GuildBootstrap
     void DrawInventoryStatePage(Color tint)
     {
         var area = InventoryAreaRect();
-        inventoryArea = area;
         Vector2 mousePos = Event.current != null ? Event.current.mousePosition : new Vector2(-1f, -1f), tipPos = mousePos;
         string tip = null;
         GUI.color = tint;
@@ -1480,8 +1427,7 @@ public partial class GuildBootstrap
         if (item.Kind == GearKind.Weapon && item.Weapon != null)
         {
             var equipped = item.Weapon.Hands == Handedness.OffHandOnly ? gear.OffHand?.Weapon : gear.MainHand?.Weapon;
-            int equippedDamage = equipped != null ? equipped.Damage : 0;
-            int diff = item.Weapon.Damage - equippedDamage;
+            int diff = WeaponHistoryRules.EffectiveDamage(item.Weapon) - WeaponHistoryRules.EffectiveDamage(equipped);
             if (diff > 0)
             {
                 shortDelta = $"(+{diff})";
@@ -1505,6 +1451,8 @@ public partial class GuildBootstrap
         {
             var equipped = gear.Armour[(int)item.Slot];
             float equippedDef = equipped != null ? equipped.PhysicalDefence : 0f;
+            var alsoOff = gear.TakenOffBy(item); // a dress and leg pieces are not worn together
+            if (alsoOff != null) equippedDef += alsoOff.PhysicalDefence;
             float diff = item.PhysicalDefence - equippedDef;
             if (diff > InventoryCompareEpsilon)
             {
@@ -1653,6 +1601,21 @@ public partial class GuildBootstrap
         Save();
     }
 
+    void MoveSelectedArmourToStorage()
+    {
+        if (!BossRole) return;
+        var gear = guild.PlayerGear;
+        if (selectedBackpackIndex < 0 || selectedBackpackIndex >= BossGear.BackpackSize) return;
+        if (gear.Backpack[selectedBackpackIndex] is not { Kind: GearKind.Armour } piece) return;
+        if (!(AtStorage || AtShopCounter) || guild.ArmourStorage.Count >= guild.ArmourStorageCapacity) return;
+
+        gear.Backpack[selectedBackpackIndex] = null;
+        guild.ArmourStorage.Add(piece);
+        selectedBackpackIndex = -1;
+        Log($"{Loc.T("Guardado en almacén", "Stored")}: {GearText.Name(piece)}", LogTab.Sales);
+        Save();
+    }
+
     void MoveSelectedResourceToStorage()
     {
         if (!BossRole) return;
@@ -1686,19 +1649,6 @@ public partial class GuildBootstrap
         var arr = Loc.Pick(InventoryRarityLetters, InventoryRarityLettersEn);
         int i = Mathf.Clamp((int)rarity, 0, arr.Length - 1);
         return arr[i];
-    }
-
-    static string CellAbbreviation(GearItem item)
-    {
-        string full = GearText.Name(item);
-        if (string.IsNullOrEmpty(full)) return "";
-        int start = 0;
-        while (start < full.Length && (full[start] == '«' || full[start] == ' ')) start++;
-        int end = start;
-        while (end < full.Length && full[end] != ' ' && full[end] != '»' && full[end] != ',') end++;
-        string word = end > start ? full.Substring(start, end - start) : full;
-        if (word.Length <= InventoryCellAbbrevMaxChars) return word;
-        return word.Substring(0, InventoryCellAbbrevTrimChars) + ".";
     }
 
     static void DrawSolidRect(Rect rect, Color color)
