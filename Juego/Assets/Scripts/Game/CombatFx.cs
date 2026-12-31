@@ -690,6 +690,8 @@ public sealed partial class CombatFx : MonoBehaviour
     public void Whoosh(float pitch) { if (this) Play(sWhoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f)); }
     public void Horn() { if (this) Play(sHorn, 0.9f, 1f); }
 
+    static Material heartMaterial; // one for every burst
+
     public static void PetHeartBurst(Vector3 pos)
     {
         var go = new GameObject("PetHeartBurst");
@@ -710,7 +712,8 @@ public sealed partial class CombatFx : MonoBehaviour
         sh.shapeType = ParticleSystemShapeType.Sphere;
         sh.radius = 0.25f;
         var r = go.GetComponent<ParticleSystemRenderer>();
-        r.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        if (!heartMaterial) heartMaterial = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        r.sharedMaterial = heartMaterial;
         ps.Play();
         Destroy(go, 1.6f);
     }
