@@ -17,8 +17,7 @@ public sealed class GrimoireBook : MonoBehaviour
     static readonly Color Leather = new Color(0.36f, 0.07f, 0.09f), Paper = new Color(0.9f, 0.84f, 0.68f);
     static readonly Color RuneGlow = new Color(0.55f, 0.75f, 1f);
 
-    Transform pivot, rightPages, leftPages, flip;
-    Renderer flipRenderer;
+    Transform pivot, flip;
     Material runeMaterial;              // own copy per book: its flash tints it
     static Texture2D runeTexture;       // the same runes for every book, drawn once
     float openness, target, flipLeft, flipLength, flash;
@@ -55,15 +54,14 @@ public sealed class GrimoireBook : MonoBehaviour
         Box("Lomo", transform, leather, new Vector3(0, -StackHeight * 0.5f, 0), new Vector3(0.012f, StackHeight + CoverThickness, PageDepth + 0.02f));
         pivot = new GameObject("Hojas").transform;
         pivot.SetParent(transform, false);
-        rightPages = Box("Derecha", pivot, runeMaterial, new Vector3(PageHalf * 0.5f + 0.004f, -StackHeight * 0.5f, 0), new Vector3(PageHalf, StackHeight, PageDepth));
-        leftPages = Box("Izquierda", pivot, runeMaterial, new Vector3(-PageHalf * 0.5f - 0.004f, -StackHeight * 0.5f, 0), new Vector3(PageHalf, StackHeight, PageDepth));
+        Box("Derecha", pivot, runeMaterial, new Vector3(PageHalf * 0.5f + 0.004f, -StackHeight * 0.5f, 0), new Vector3(PageHalf, StackHeight, PageDepth));
+        Box("Izquierda", pivot, runeMaterial, new Vector3(-PageHalf * 0.5f - 0.004f, -StackHeight * 0.5f, 0), new Vector3(PageHalf, StackHeight, PageDepth));
         // The turning page: a thin box hinged on the spine, lying on the right stack at angle 0 and on the left one at 180.
         var hinge = new GameObject("Bisagra").transform;
         hinge.SetParent(pivot, false);
         hinge.localPosition = new Vector3(0, 0.002f, 0);
         flip = hinge;
-        var page = Box("Hoja", hinge, runeMaterial, new Vector3(PageHalf * 0.5f, 0.0015f, 0), new Vector3(PageHalf, 0.002f, PageDepth));
-        flipRenderer = page.GetComponent<Renderer>();
+        Box("Hoja", hinge, runeMaterial, new Vector3(PageHalf * 0.5f, 0.0015f, 0), new Vector3(PageHalf, 0.002f, PageDepth));
         flip.gameObject.SetActive(false);
     }
 

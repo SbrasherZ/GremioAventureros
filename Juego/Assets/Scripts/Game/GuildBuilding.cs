@@ -29,7 +29,7 @@ public sealed class GuildBuilding : MonoBehaviour
 
     [Serializable] class Spot { public string p, s; public float x, y, z, g; public bool t, v; } // piece, room, place, turn, roof, window
     [Serializable] class Layout { public Spot[] piezas; }
-    [Serializable] class Look { public string n, @base, nor; public float r, g, b, rug, met, fr, luz; public bool vidrio; }
+    [Serializable] class Look { public string n, @base, nor; public float r, g, b, met, fr, luz; public bool vidrio; }
     [Serializable] class Looks { public Look[] materiales; }
 
     static Layout layout;

@@ -15,7 +15,6 @@ public partial class AdventurerFigure
     public bool IsRigged => Rigged;
     public bool Reaching => reachAt[0].HasValue || reachAt[1].HasValue;
     public Quaternion BoneRest(string boneName) => restRel.TryGetValue(boneName, out var q) ? q : Quaternion.identity;
-    public Transform Root => transform;
     public const float FeetBelowRoot = RootHeight; // the figure's feet hang this far below its root
 
     // Rigs the arms (elbows) once; the Boss's hands then take a world point each.

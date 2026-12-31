@@ -59,7 +59,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Party for a dungeon, one at a time while forming: it recruits on the square, closes on arrival at the counter,
     // and enters counterRequests where its queue patience scales with the queue (or waits AwayPatience when nobody can serve).
-    const float FormingTime = 12f, CounterPatience = (float)Guild.CounterPatienceSeconds, AwayPatience = (float)Guild.AwayPatienceSeconds, RequestBubbleEvery = 12f;
+    const float FormingTime = 12f, AwayPatience = (float)Guild.AwayPatienceSeconds, RequestBubbleEvery = 12f;
     const float PartyNoteWidth = 600f; // three figures side by side and the per-unit rows of a trade need the room
     const string ResistBubbleLine = "Quiero ir solo";
     const string AngryBubbleLine = "Haré lo que yo quiera";
@@ -2741,31 +2741,6 @@ public partial class GuildBootstrap : MonoBehaviour
             Log($"{alchemist.ShownName} preparó {brewed} {(brewed == 1 ? "poción" : "pociones")} en la mesa de alquimia", LogTab.Needs, alchemist);
     }
 
-    internal void TryBuyPotionsForNpc(Adventurer buyer)
-    {
-        if (guild == null || buyer == null) return;
-        var npcs = NpcsThisFrame();
-        var buyerNpc = System.Array.Find(npcs, n => n && n.Data == buyer);
-        foreach (var (seller, resId, bought, spent) in guild.TryBuyPotions(buyer, PresentAdventurersInGuild()))
-        {
-            var res = narrative?.FindResource(resId);
-            string what = res != null ? (bought == 1 ? res.Unit : res.Units) : "poción";
-            Log($"{buyer.ShownName} compró {bought} {what} a {seller.ShownName} por {Currency.Format(spent)}", LogTab.Sales, buyer);
-            if (buyerNpc != null)
-            {
-                buyerNpc.ShowTradeProp(resId == Guild.AntidoteId ? ConsumableKind.Antidote : ConsumableKind.HealthPotion, 2.2f);
-                buyerNpc.Figure?.UseItem();
-                ShowBubble(buyerNpc, $"Compré {bought} {what} ({Currency.Format(spent)})");
-            }
-            var sellerNpc = System.Array.Find(npcs, n => n && n.Data == seller);
-            if (sellerNpc != null)
-            {
-                sellerNpc.Figure?.Gesture();
-                ShowBubble(sellerNpc, $"¡Poción vendida! (+{Currency.Format(spent)})");
-            }
-        }
-    }
-
     internal void TryBuyBreadForNpc(Adventurer buyer)
     {
         if (guild == null || buyer == null) return;
@@ -3213,19 +3188,16 @@ public partial class GuildBootstrap : MonoBehaviour
         activityLog.Add(tab, guild?.Day ?? 0, guild?.Hour ?? Guild.DawnHour, actor?.Name, line);
     }
 
-    const float PanelWidth = 440, TextWidth = 410;
-    const float LogPanelWidth = 620, LogTextWidth = 580, LogScrollGutter = 24, LogAllButtonWidth = 70;
-    const float DevPanelMaxHeightRatio = 0.7f;
-    const float TopHudMargin = 8, HintBottomMargin = 14;
+    const float LogPanelWidth = 620, LogScrollGutter = 24, LogAllButtonWidth = 70;
+    const float TopHudMargin = 8;
     const float BannerBaseWidth = 520f, BannerMinHeight = 80f, BannerTopMargin = 40f;
     const float FloatingNoteBaseWidth = 480f, FloatingNoteMinHeight = 56f;
     const float NpcSheetBaseWidth = 400f, NpcSheetLabelWidth = 88f, RenameInputHeight = 30f;
     const float NpcSheetCountWidth = 64f; // right-aligned count column of the "Lleva" rows
     const int NpcSheetPackPreviewLimit = 6; // haul rows on the card in the world; the Boss office lists them all
-    const float PauseHintWidth = 110, PauseHintHeight = 20;
-    const int LogFontSize = 15, ToastFontSize = 12, PauseHintFontSize = 11, BubbleBaseFontSize = 14, ViewerBubbleFontSize = 22, BannerBaseFontSize = 20, NoteHintBaseFontSize = 11;
+    const int BubbleBaseFontSize = 14, ViewerBubbleFontSize = 22, BannerBaseFontSize = 20, NoteHintBaseFontSize = 11;
     static Texture2D hudBoxTex, noteBoxTex, noteButtonTex, noteButtonHoverTex;
-    GUIStyle wrap, bubble, viewerBubble, bannerStyle, logStyle, logActorStyle, hudBoxStyle, hudLineStyle, toastStyle, pauseHintStyle, hintStyle;
+    GUIStyle wrap, bubble, viewerBubble, bannerStyle, logActorStyle, hudBoxStyle;
     GUIStyle noteBoxStyle, noteTitleStyle, noteHeadingStyle, noteTextStyle, noteButtonStyle, noteHintStyle;
     int hudStylesVersion = -1, noteStylesVersion = -1;
 
@@ -3244,15 +3216,11 @@ public partial class GuildBootstrap : MonoBehaviour
         bannerStyle = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(BannerBaseFontSize * s), fontStyle = FontStyle.Bold, padding = new RectOffset(padH, padH, padV, padV) };
         // Viewer balloons read from a stream at 1080p: bigger and bold (the author found 14 too small, 2026-12-03).
         viewerBubble = new GUIStyle(bubble) { fontSize = Mathf.RoundToInt(ViewerBubbleFontSize * s), fontStyle = FontStyle.Bold, padding = new RectOffset(bubblePadH * 2, bubblePadH * 2, bubblePadV * 2, bubblePadV * 2) };
-        logStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = Mathf.RoundToInt(LogFontSize * s) };
         logActorStyle = new GUIStyle(GUI.skin.label) { fontSize = UiTheme.BodyFontSize, fontStyle = FontStyle.Bold };
         logActorStyle.normal.textColor = new Color(1f, 0.86f, 0.35f);
         logActorStyle.hover.textColor = Color.white;
         hudBoxStyle = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = UiTheme.BodyFontSize, padding = new RectOffset(padH, padH, padV, padV) };
         hudBoxStyle.normal.background = SolidTex(ref hudBoxTex, new Color(0.06f, 0.06f, 0.08f, 0.72f));
-        hudLineStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, richText = true, fontSize = UiTheme.BodyFontSize, padding = new RectOffset(0, 0, 1, 1) };
-        toastStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = Mathf.RoundToInt(ToastFontSize * s), padding = new RectOffset(0, 0, 1, 1) };
-        pauseHintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(PauseHintFontSize * s) };
     }
 
     void OnGUI()

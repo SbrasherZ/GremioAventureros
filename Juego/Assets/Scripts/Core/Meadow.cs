@@ -66,21 +66,20 @@ namespace AdventurersGuild.Core
         public const int BasePathAmpMin = 7, BasePathAmpMax = 16;
         public const float PathWaveCycles = 1.5f, PathDoubleCrossDamp = 0.72f;
         public const int PathMaxBuildRetries = 6, PathDistCacheRadius = 12;
-        public const int PathCampClearance = 22, MinCampPathDistance = 16, PathFarmClearance = 5;
+        public const int PathCampClearance = 22, MinCampPathDistance = 16;
         public const int PathCrossingFlatPad = 3, PathCrossingBlendMargin = 7, BasePathCrossingMinX = 16, PathBorderPad = 4;
         public const int PathBlendRadius = 4, PathSmoothWindow = 7;
 
         // Farm on flat ground (same building/field dimensions as Forest for future mill/farm reuse)
-        public const int FarmFieldWidth = 14, FarmFieldHeight = 10, FarmHouseWidth = 6, FarmHouseHeight = 5, FarmGapWidth = 3, FarmHouseGap = 2;
         public const int BaseFarmMinZ = 12, BaseFarmMaxZ = 52, FarmDepthStep = 2, FarmXStep = 2;
         public const int FarmEntranceSideOffset = 4, FarmEntranceClearance = 8;
         public const int FarmStreamClearance = 11, FarmStreamPad = 4;
         public const float FarmRoadClearance = 7.0f, FarmMaxWaterStepSlope = 0.34f, FarmMinWaterStepHeadroom = 1.0f;
-        public const int FarmBlendRadius = 5, FarmBorderMargin = 5, FencePostStep = 2;
+        public const int FarmBlendRadius = 5, FarmBorderMargin = 5;
 
         // Hilltop ruins
         public const int BaseRuinsBorderMargin = 16, BaseRuinsMinZ = 24, BaseRuinsMaxZ = 110, RuinsSampleStep = 2;
-        public const int RuinsEntranceClearance = 20, RuinsCampClearance = 22, RuinsPatrolClearance = 14, RuinsClearingClearance = 14;
+        public const int RuinsEntranceClearance = 20, RuinsCampClearance = 22, RuinsPatrolClearance = 14;
         public const int RuinsFarmPad = 10, RuinsStreamClearance = 15, RuinsPathClearance = 9, RuinsRelaxClearanceDelta = 4;
         public const int RuinsHillRadius = 12, RuinsPadRadius = 6, RuinsBlendRadius = 4, RuinsMinBuildingCells = 8;
         public const float RuinsHillBoost = 1.8f, RuinsMinRelativeHeight = 0.5f, RuinsTargetRelativeHeight = 0.62f, RuinsMaxExtraBoost = 3.5f;

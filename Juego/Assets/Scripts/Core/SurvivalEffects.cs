@@ -61,12 +61,6 @@ namespace AdventurersGuild.Core
             Kind = other.Kind;
             RemainingSeconds = other.RemainingSeconds;
         }
-
-        public void Clear()
-        {
-            Kind = FoodBuffKind.None;
-            RemainingSeconds = 0f;
-        }
     }
 
     public readonly struct SurvivalSnapshot

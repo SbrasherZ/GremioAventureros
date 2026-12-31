@@ -14,8 +14,6 @@ public partial class GuildBootstrap
     Vector2 contractsMenuScroll;
     Mission selectedBoardMission;
 
-    public bool ContractsMenuShown => showContractsMenu;
-
     public bool TearContractFromBoard(Mission mission)
     {
         if (guild == null || mission == null || !(mission.Custom ? guild.CancelCustomErrand(mission) : guild.TearContract(mission))) return false;

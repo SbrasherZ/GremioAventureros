@@ -40,15 +40,6 @@ public partial class GuildBootstrap
         }
         : PolicyNames[(int)p];
 
-    static string PolicyRule(ReceptionPolicy p) => Loc.IsEnglish
-        ? p switch
-        {
-            ReceptionPolicy.Cautious => "approves low/medium risk contracts when no one is below dungeon rank",
-            ReceptionPolicy.Trusting => "approves unless both high risk and someone is under-ranked",
-            _ => "approves nothing — holds every request for the Guildmaster",
-        }
-        : PolicyRules[(int)p];
-
     static readonly string[] ReceptionistTierNamesEn = { "Apprentice", "Journeyman", "Veteran", "Master" };
 
     // Display names of the contracts (saved with them). The old endless board used the same ones.

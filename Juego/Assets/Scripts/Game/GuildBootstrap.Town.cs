@@ -52,8 +52,6 @@ public partial class GuildBootstrap
     Territory territory;
     GameObject square;
     GameObject plazaCampfire, campCampfire, plazaAlchemyTable; // the plaza's go with the square; the camp's with the town
-    public GameObject PlazaCampfire => plazaCampfire; // read-only, for the PlayMode tests
-    public GameObject CampCampfire => campCampfire;
     public GameObject PlazaAlchemyTable => plazaAlchemyTable;
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
     readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> houses = new Dictionary<Home, (GameObject, HomeStage, bool, int)>();
@@ -817,7 +815,7 @@ public partial class GuildBootstrap
     // Content height per note (party, plot, trade), measured on the last repaint, so each note is as tall as what it holds.
     readonly float[] centredNoteContentHeight = new float[3];
     int centredNoteKind;
-    const int PartyNoteKind = 0, PlotNoteKind = 1, TradeNoteKind = 2;
+    const int TradeNoteKind = 2;
     const float UnmeasuredNoteHeight = 320f; // first frame of a note, before its rows were measured
 
     void DrawPlotNote()
@@ -1338,9 +1336,6 @@ public partial class GuildBootstrap
         double rad = angle * Mathf.Deg2Rad;
         return new Vector3((float)(TownTuning.PlazaRadius * System.Math.Cos(rad)), 1f, (float)(TownTuning.PlazaRadius * System.Math.Sin(rad)));
     }
-
-    public Vector3 PlazaSpot(System.Random rng) =>
-        PlazaSpot(rng != null ? (float)(rng.NextDouble() * 360.0) : Random.Range(0f, 360f));
 
     // From the hall's door to the street front of the given plot, along the plaza esplanade and TownPlan.RouteToGuild reversed.
     public List<Vector3> RouteToPlotFront(int planPlotId)

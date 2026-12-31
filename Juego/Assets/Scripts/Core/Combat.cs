@@ -14,10 +14,6 @@ namespace AdventurersGuild.Core
     // How a defender came out of an attack.
     public enum DefenceResult { Hit, Blocked, Parried, GuardBroken }
 
-    // How a target reacts to a hit that did not kill it: None (it shrugs it off mid-attack), a short Flinch, or a Stagger
-    // (poise broken: open for a while, and armour does not help it).
-    public enum HitReaction { None, Flinch, Stagger }
-
     // How heavy a fighter's gear is, as the player sees it (DISENO.md, "Peso y forcejeo"); the number stays inside.
     public enum WeightClass { Light, Medium, Heavy }
 

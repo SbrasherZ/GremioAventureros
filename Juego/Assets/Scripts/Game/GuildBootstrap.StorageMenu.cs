@@ -8,8 +8,6 @@ using UnityEngine.InputSystem;
 // Guild storage window for weapons and resources, opened with E at the display stand without pausing the simulation.
 public partial class GuildBootstrap
 {
-    const float StorageSmallButtonWidth = 28f;
-    const float StorageTakeOffButtonWidth = 72f;
     const int StorageToBagUnits = 10;
     const double SalePriceStepShare = 0.1;
 

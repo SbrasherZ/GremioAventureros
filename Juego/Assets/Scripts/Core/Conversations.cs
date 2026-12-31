@@ -63,9 +63,6 @@ namespace AdventurersGuild.Core
             recruit.AddRange((file?.conversaciones ?? new List<Conversation>()).Where(c => IsWellFormed(c)
                 && RecruitKinds.Contains(c.tipo) && RecruitOutcomes.Contains(c.resultado)));
 
-        public static Conversation PickRecruit(string kind, string outcome, string motivo, string classA, string classB, Random rng) =>
-            PickRecruit(kind, outcome, classA, classB, rng, motivo);
-
         // A talk for this mission kind and outcome; one written for these two classes first half the time, else any that fits.
         // For "ocupado", only talks with the given motivo fit; for "roce", half the time an "ocupado" talk with motivo "excusa" is used.
         public static Conversation PickRecruit(string kind, string outcome, string classA, string classB, Random rng, string motivo = null)

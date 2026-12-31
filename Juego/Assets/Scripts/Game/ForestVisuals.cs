@@ -49,7 +49,6 @@ public static class ForestGameTuning
     public const float MinOutingFarClipPlane = 500f;
     public static readonly Color DaySunColor = new Color(1.00f, 0.95f, 0.85f);
     public static readonly Color DaySkyColor = new Color(0.58f, 0.74f, 0.92f);
-    public static readonly Color DayFogColor = new Color(0.64f, 0.77f, 0.88f);
     // Haze by biome: green under the forest canopy, pale and wide over the open meadow.
     public static readonly Color ForestDayFogColor = new Color(0.58f, 0.72f, 0.66f);
     public static readonly Color MeadowDayFogColor = new Color(0.70f, 0.80f, 0.88f);
@@ -597,7 +596,6 @@ public static class ForestGameTuning
     public const int LookoutLadderRungs = 6;
     public const float LookoutLadderWidth = 0.58f;
 
-    public const float CrateInset = 0.18f;
     public const float CrateBaseSize = 0.78f;
     public const float CrateSmallSize = 0.56f;
     public const float CrateTrimThick = 0.06f;
@@ -610,10 +608,7 @@ public static class ForestGameTuning
     public const float CampfireStoneRadius = 0.10f;
     public const float CampfireLogLength = 0.62f;
     public const float CampfireLogWidth = 0.10f;
-    public const float CampfireFlameRadius = 0.18f;
-    public const float CampfireFlameHeight = 0.56f;
     public const float BonfireScaleMultiplier = 1.38f;
-    public const float BonfireFlameHeight = 0.92f;
 
     // Goblin camp (crooked huts, spiked stakes, bone totems)
     public const float GoblinHutInset = 0.18f;
@@ -876,8 +871,6 @@ public static class ForestGameTuning
     };
     public const float SackNeckRadius = 0.078f, SackNeckHeight = 0.52f;
     public const int SackSides = 14;
-    public const float PickupRockSize = 0.52f;            // longest side of the two scanned rocks
-    public const float PickupRockSmallSize = 0.32f;
     public const float PickupBasketHeight = 0.30f;
     public const int PickupHerbLeaves = 3;
     public const int PickupHerbFlowers = 4;
@@ -6559,13 +6552,6 @@ public static class ForestVisuals
 
     static float CornerWorldX(CaveMap nav, int gx) => (gx - nav.Entrance.X - 0.5f) * nav.CellSize;
     static float CornerWorldZ(CaveMap nav, int gz) => (gz - nav.Entrance.Z - 0.5f) * nav.CellSize;
-
-    static bool TouchesGround(ForestMap map, int x, int z, ForestGround target)
-    {
-        for (int i = 0; i < Dir4.Length; i++)
-            if (map.At(x + Dir4[i].dx, z + Dir4[i].dz) == target) return true;
-        return false;
-    }
 
     static bool TouchesWalkable8(CaveMap nav, int x, int z)
     {

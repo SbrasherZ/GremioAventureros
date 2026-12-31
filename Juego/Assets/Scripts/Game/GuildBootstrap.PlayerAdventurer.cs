@@ -131,8 +131,6 @@ public partial class GuildBootstrap
 
     // ---- The board: the player takes a paper ------------------------------------------------------------------------
 
-    Mission contractTaken; // set by the board's "Tomar" button, handled once the window is drawn
-
     string PlayerCannotTake(Mission m)
     {
         var me = playerAvatar;

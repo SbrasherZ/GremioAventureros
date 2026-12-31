@@ -29,7 +29,6 @@ public static class HerdTuning
     public const float LostTipDeg = 90.0f;   // a sheep killed by wolves lies on its side
     public const float LostLiftY = 0.24f;    // keeps the tipped wool body above the ground
 
-    public const float CorralSize = 6.0f;
     public const float CorralHalfSpan = 3.0f;
     public const float CorralGateHalfWidth = 1.25f;
 

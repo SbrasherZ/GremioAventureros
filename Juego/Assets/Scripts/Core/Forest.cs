@@ -80,7 +80,7 @@ namespace AdventurersGuild.Core
         public const float BankGrassRadius = 2.0f;
         public const int BankGrassStep = 3, BaseBankMinX = 10, BaseBankMaxX = 90, BankAnchorSpan = 24;
         public const double BankOuterChance = 0.72;
-        public const int FarmFieldWidth = 14, FarmFieldHeight = 10, FarmHouseWidth = 6, FarmHouseHeight = 5, FarmGapWidth = 3, FarmClearingOffset = 9, BaseFarmBaseZ = 5, BaseFarmMaxZ = 25, FarmEntranceGap = 8, BaseFarmZJitterMax = 2, FarmHouseGap = 2, FencePostStep = 2;
+        public const int BaseFarmBaseZ = 5, BaseFarmMaxZ = 25, FarmEntranceGap = 8, BaseFarmZJitterMax = 2;
         public const float MinWalkableShare = 0.20f, MaxWalkableShare = 0.65f, TargetMinWalkableShare = 0.22f, TargetMaxWalkableShare = 0.28f;
         public const int GladeMinRadius = 3, GladeMaxRadius = 5, GladeWaterMargin = 2, GladeSideMargin = 11, GladeFarmPad = 4;
         public const int GladeOffset = 2, GladeSpacingPass0 = 9, GladeSpacingPass1 = 6, GladeSpacingPass2 = 4, GladeMaxPasses = 3;
@@ -107,7 +107,7 @@ namespace AdventurersGuild.Core
         public const int MinResourceSpacing = 2, PreferredResourceSpacing = 3;
         public const int BaseMinHerbs = 20, BaseTargetHerbs = 24, BaseMinWood = 20, BaseTargetWood = 24, BaseMinStone = 20, BaseTargetStone = 24;
         public const float HerbWoodsShare = 0.70f;
-        public const int BaseMinFish = 12, BaseTargetFish = 16, BaseMinItems = 8, BaseTargetItems = 10, CampItemCount = 4, BaseMinItemDistance = 30, CampItemRadiusPad = 5;
+        public const int BaseMinFish = 12, BaseTargetFish = 16, BaseMinItems = 8, BaseTargetItems = 10, CampItemCount = 4, BaseMinItemDistance = 30;
         public const int TreeGridStep = 2;
         public const double EdgeTreeChance = 0.62, EdgeBushChance = 0.14, EdgeRockChance = 0.05, PineChance = 0.42;
         public const float TreeMinScale = 0.85f, TreeMaxScale = 1.35f, BushMinScale = 0.70f, BushMaxScale = 1.15f, RockMinScale = 0.75f, RockMaxScale = 1.30f, FencePostMinScale = 0.90f, FencePostMaxScale = 1.10f, FullTurnDegrees = 360f;

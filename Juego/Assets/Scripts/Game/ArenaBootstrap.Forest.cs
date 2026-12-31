@@ -43,7 +43,6 @@ public sealed partial class ArenaBootstrap
     public bool IsFelling => activeFellPropIndex >= 0;
     public float FellProgress => activeFellPropIndex >= 0 && fellDuration > 0f ? Mathf.Clamp01(fellHoldTime / fellDuration) : 0f;
     public float FellRemainingSeconds => activeFellPropIndex >= 0 ? Mathf.Max(0f, fellDuration - fellHoldTime) : 0f;
-    public int FelledTreeCount => felledTreeCount;
     public int AliveForestNoiseWolfCount => CountAliveNoiseWolves();
     public bool ForceFellingWolfRollForTest;
 
@@ -1661,8 +1660,6 @@ public sealed partial class ArenaBootstrap
         }
         return string.Join(" · ", parts);
     }
-
-    public static string ErrandGoalLabel(ErrandGoal goal, Errand errand = null) => GoalLabelSpanish(goal, errand);
 
     public static string ErrandGoalProgressLine(ErrandGoal goal, int doneCount, Errand errand = null)
     {

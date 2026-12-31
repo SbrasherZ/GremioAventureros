@@ -19,10 +19,6 @@ public sealed partial class FirstPersonRig
     static readonly Pose BiteHold = P(-0.13f, -0.22f, 0.33f, V(0.2f, 0.9f, -0.2f), V(0.3f, 0, 1));
     static readonly Pose BiteMouth = P(-0.06f, -0.13f, 0.22f, V(0.3f, 0.7f, -0.6f), V(0.3f, 0.3f, 0.8f));
 
-    static readonly Color HealthGlass = new Color(0.76f, 0.14f, 0.16f), ManaGlass = new Color(0.2f, 0.4f, 0.9f), VigorGlass = new Color(0.9f, 0.68f, 0.15f),
-        AntidoteGlass = new Color(0.16f, 0.62f, 0.28f), Cork = new Color(0.55f, 0.4f, 0.24f), CanteenLeather = new Color(0.36f, 0.24f, 0.14f),
-        CanteenCap = new Color(0.6f, 0.6f, 0.62f), Crust = new Color(0.72f, 0.5f, 0.25f);
-
     Transform consumableProp;
     ConsumableKind consumablePropKind;
 

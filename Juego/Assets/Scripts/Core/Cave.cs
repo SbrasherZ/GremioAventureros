@@ -1743,39 +1743,6 @@ namespace AdventurersGuild.Core
             return (prev.X, prev.Z + (int)Math.Ceiling(baseDist + 40));
         }
 
-        static (int X, int Z) FindRadialFallback(
-            CaveChamber prev,
-            float radius,
-            DungeonRoomKind kind,
-            List<CaveChamber> chambers,
-            int clearance,
-            bool isCore,
-            float preferredAngle = 0f)
-        {
-            float baseDist = EffectiveFootprintRadius(prev.Radius, prev.Kind)
-                           + EffectiveFootprintRadius(radius, kind)
-                           + (isCore ? CaveTuning.CoreExtraClearance : clearance + 2);
-            var ent = chambers[0];
-
-            for (int extra = 0; extra <= 80; extra += 4)
-            {
-                for (int step = 0; step < 24; step++)
-                {
-                    int sign = (step % 2 == 0) ? 1 : -1;
-                    float rad = preferredAngle + sign * ((step + 1) / 2) * (float)(Math.PI / 12.0);
-                    float d = baseDist + extra;
-                    int nx = prev.X + (int)Math.Round(Math.Sin(rad) * d, MidpointRounding.AwayFromZero);
-                    int nz = prev.Z + (int)Math.Round(Math.Cos(rad) * d, MidpointRounding.AwayFromZero);
-
-                    if (IsInMouthCorridor(nx, nz, radius, kind, ent)) continue;
-                    if (!HasClearance(nx, nz, radius, kind, chambers, clearance, prev.Id)) continue;
-                    return (nx, nz);
-                }
-            }
-
-            return (prev.X, prev.Z + (int)Math.Ceiling(baseDist + 40));
-        }
-
         static int AddSpineChamber(
             List<CaveChamber> chambers,
             List<(double P1, double P2, double P3)> chamberNoises,

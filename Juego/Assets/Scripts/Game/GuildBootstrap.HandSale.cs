@@ -35,7 +35,6 @@ public partial class GuildBootstrap
     public GearItem HeldPiece => heldPiece;
     public bool StorageMenuShown => showStorageMenu;
     public bool FetchingForCustomer => ActiveTradeRequest is { Fetching: true };
-    public float FetchSecondsLeft => ActiveTradeRequest?.FetchLeft ?? 0f;
 
     static string WishText(Wish w)
     {

@@ -6,7 +6,7 @@ namespace AdventurersGuild.Core
     public static class ErrandRunTuning
     {
         public const double SoloEnemyFactor = 0.7, PairEnemyFactor = 0.85, FullPartyEnemyFactor = 1.0;
-        public const int FullPartySize = 3, MinGroupEnemies = 1;
+        public const int MinGroupEnemies = 1;
         public const int BanditLevel = 3, BanditPericia = 25;
         public const int BanditLevelRankE = 18, BanditPericiaRankE = 35;
         // Indexed by (int)errand.Rank; ranks past the end use the last entry.

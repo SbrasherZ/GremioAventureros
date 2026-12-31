@@ -371,8 +371,7 @@ public partial class GuildBootstrap
     bool twitchChannelInputLoaded;
     bool chatPlatformKick; // options selector: Kick (true) or Twitch (false)
 
-    static Texture2D pauseBoxTex;
-    GUIStyle pauseBoxStyle, pauseTitleStyle, pauseHeadingStyle, pauseBodyStyle;
+    GUIStyle pauseBoxStyle, pauseHeadingStyle, pauseBodyStyle;
     int pauseStylesVersion = -1;
 
     void OnDestroy()
@@ -456,11 +455,6 @@ public partial class GuildBootstrap
         if (pauseBoxStyle != null && pauseStylesVersion == UiTheme.Version) return;
         pauseStylesVersion = UiTheme.Version;
         pauseBoxStyle = new GUIStyle(UiTheme.Window);
-        pauseTitleStyle = new GUIStyle(UiTheme.WindowTitle)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = Mathf.RoundToInt(22f * UiTheme.Scale),
-        };
         Color accent = UiTheme.AccentColor;
         pauseHeadingStyle = new GUIStyle(UiTheme.WindowText) { fontStyle = FontStyle.Bold };
         pauseHeadingStyle.normal.textColor = accent;

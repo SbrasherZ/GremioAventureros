@@ -48,8 +48,6 @@ public sealed partial class ArenaBootstrap
         int[] visitedStamp;
         int stampId;
 
-        public bool IsEmpty => segA.Length == 0;
-
         public LoopSpatialGrid(CaveMap map, IReadOnlyList<Vector2[]> polylines, IReadOnlyList<Vector2[]> fallbackNormals = null)
         {
             gridW = map.Width + GridPad * 2;

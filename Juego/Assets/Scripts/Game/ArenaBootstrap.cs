@@ -1211,8 +1211,6 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Note(text.Replace("\n", " "));
     }
 
-    public void Killed(ArenaEnemy e) => Killed(e, predator: null);
-
     public void Killed(ArenaEnemy e, ArenaEnemy predator)
     {
         if (e.Dueling) { DuelOver(e); return; }

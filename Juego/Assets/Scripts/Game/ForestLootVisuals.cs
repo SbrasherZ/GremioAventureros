@@ -20,7 +20,7 @@ public static class LootVisualTuning
     public static readonly Color StemBrown = new Color(0.32f, 0.22f, 0.12f), MushroomCap = new Color(0.62f, 0.30f, 0.16f);
     public static readonly Color MushroomStem = new Color(0.90f, 0.86f, 0.76f), Berry = new Color(0.32f, 0.08f, 0.30f);
     public static readonly Color Carrot = new Color(0.92f, 0.46f, 0.10f), Cabbage = new Color(0.48f, 0.68f, 0.32f);
-    public static readonly Color Potato = new Color(0.66f, 0.52f, 0.34f), Gold = new Color(0.95f, 0.76f, 0.30f);
+    public static readonly Color Potato = new Color(0.66f, 0.52f, 0.34f);
     public static readonly Color Brass = new Color(0.82f, 0.66f, 0.32f), Copper = new Color(0.78f, 0.44f, 0.26f);
     public static readonly Color PolishedStone = new Color(0.48f, 0.56f, 0.62f), Feather = new Color(0.90f, 0.88f, 0.82f);
     public static readonly Color Antler = new Color(0.86f, 0.80f, 0.66f), Herb = new Color(0.30f, 0.52f, 0.20f);

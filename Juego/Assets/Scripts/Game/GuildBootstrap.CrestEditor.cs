@@ -70,8 +70,6 @@ public partial class GuildBootstrap
     public void RandomCrestForTest() => RandomCrest();
     public void CloseCrestEditorForTest(bool keep) => CloseCrestEditor(keep);
     public void FetchChannelPhotoForTest(bool kick, string channel) { crestChannelKick = kick; crestChannel = channel; FetchChannelPhoto(); }
-    public bool CrestPhotoPending => crestPhoto != null;
-    public string CrestImageStatus => crestImageStatus;
     public void PollCrestPhotoForTest() => PollCrestPhoto();
 
     void OpenCrestEditor()

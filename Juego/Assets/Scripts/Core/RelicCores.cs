@@ -22,7 +22,6 @@ namespace AdventurersGuild.Core
     {
         public const string PurifierSealId = "sello_purificador";
         public const int PurifierSealPrice = 40;
-        public const int PurifierSealManaHerbCost = 2;
 
         public const string CoreCommonId = "nucleo_comun";
         public const string CoreUncommonId = "nucleo_poco_comun";
@@ -31,7 +30,6 @@ namespace AdventurersGuild.Core
         public const string CoreLegendaryId = "nucleo_legendario";
         public const string CoreMythicId = "nucleo_mitico";
 
-        public const string CoreShardId = "fragmento_nucleo";
         public const int ShardsPerCore = 3;
 
         public const string ShardCommonId = "fragmento_comun";
@@ -40,11 +38,6 @@ namespace AdventurersGuild.Core
         public const string ShardEpicId = "fragmento_epico";
         public const string ShardLegendaryId = "fragmento_legendario";
         public const string ShardMythicId = "fragmento_mitico";
-
-        public static readonly IReadOnlyList<string> AllCoreIds = Array.AsReadOnly(new[]
-        {
-            CoreCommonId, CoreUncommonId, CoreRareId, CoreEpicId, CoreLegendaryId, CoreMythicId,
-        });
 
         public static CoreTier TierForRank(Rank r) => r switch
         {
@@ -79,8 +72,6 @@ namespace AdventurersGuild.Core
         public static bool IsShard(string id) => Enum.GetValues(typeof(CoreTier)).Cast<CoreTier>().Any(t => ShardIdForTier(t) == id);
 
         public static bool CanFuseShards(int shardCount) => shardCount >= ShardsPerCore;
-
-        public static string IdForRank(Rank r) => IdForTier(TierForRank(r));
 
         public static CoreTier? TierOfId(string id) => id switch
         {
