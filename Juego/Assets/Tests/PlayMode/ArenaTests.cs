@@ -24,6 +24,26 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(1, Object.FindObjectsByType<Camera>().Length, "only the player's camera");
     }
 
+    // Every arrow is a copy of one model: they share its mesh, and one that ends does not take it from the rest.
+    [UnityTest]
+    public IEnumerator ArrowsShareOneMeshAndTheNextOneStillHasIt()
+    {
+        MeshFilter Shoot()
+        {
+            var before = Object.FindObjectsByType<Projectile>();
+            Projectile.Fire(Arena, Player.View.transform.position, Vector3.up, new Blow(), arrow: true);
+            return Object.FindObjectsByType<Projectile>().First(p => !before.Contains(p)).GetComponentInChildren<MeshFilter>();
+        }
+        var first = Shoot();
+        var second = Shoot();
+        Assert.AreSame(first.sharedMesh, second.sharedMesh);
+        Object.Destroy(first.transform.root.gameObject);
+        yield return null;
+        Assert.IsTrue(second.sharedMesh, "the mesh went with the first arrow");
+        Assert.IsTrue(Shoot().GetComponent<MeshRenderer>().enabled);
+        Assert.IsTrue(second.gameObject.activeInHierarchy);
+    }
+
     [UnityTest]
     public IEnumerator ABasicComboDamagesAndKillsASlime()
     {
