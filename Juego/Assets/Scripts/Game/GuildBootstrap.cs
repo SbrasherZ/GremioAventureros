@@ -605,8 +605,15 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // Called at safe moments: after a mission resolves, building, appraising, selling, the Crown's loan or sale, and on quit.
+    readonly SaveTimer saveTimer = new SaveTimer();
+
+    // For what the town does on its own or a button pressed many times: written within SaveTimer.Delay, together with whatever
+    // else comes meanwhile. What the player does, and anything before leaving the scene, calls Save.
+    public void SaveSoon() => saveTimer.Ask(Time.unscaledTimeAsDouble);
+
     public void Save()
     {
+        saveTimer.Written(); // it holds everything asked for so far, and one that fails is not tried again every frame
         if (inventoryHost) { InventoryHostChanged(); return; } // mid-outing: the save made at departure stays (quitting = abandoning)
         if (guild == null || (showCreator || showKingdomMenu) && !GameInPlay) return; // quit before Start or while founding: nothing loaded, nothing to overwrite
         if (showMainMenu && !GameInPlay) return; // quitting from the first main menu: no blank guild in slot 1
@@ -829,6 +836,7 @@ public partial class GuildBootstrap : MonoBehaviour
             TickHoloMenu();
             return; // the arena drives it (Tab, Esc)
         }
+        if (saveTimer.Due(Time.unscaledTimeAsDouble)) Save();
         if (showMainMenu || showCreator || showKingdomMenu)
         {
             CloseHoloImmediate();
@@ -2169,7 +2177,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (npc.Party != null) ReturnParty(npc);
         else ReturnAlone(npc);
-        Save();
+        SaveSoon();
     }
 
     void ReturnAlone(AdventurerNpc npc)

@@ -430,7 +430,7 @@ public partial class GuildBootstrap
                 }
             }
         }
-        if (bought) Save();
+        if (bought) SaveSoon();
     }
 
     IEnumerable<(int id, double priceFactor, bool free)> OpenPlotChoices(HashSet<int> excluding = null)
@@ -1604,7 +1604,7 @@ public partial class GuildBootstrap
             PickWidestDoor(plotId);
             Log($"{a.ShownName} compró la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
             RefreshTown();
-            Save();
+            SaveSoon();
             int foundationFee = guild.WorkerFee(plot.PriceFactor);
             return $"compraste la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}; con !parcela otra vez pagas {DisplayText.HomeStageCost(HomeStage.Foundation, Guild.FoundationWood, Guild.FoundationStone, 0, foundationFee)}";
         }
@@ -1627,7 +1627,7 @@ public partial class GuildBootstrap
             ? $"{a.ShownName} paga {Currency.Format(upgradeCost)} y {Currency.Format(fee)} a los obreros para mejorar su casa a {StageName(next)}"
             : $"{a.ShownName} paga {Currency.Format(fee)} a los obreros por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista en 8 horas", LogTab.Town, a);
         RefreshTown();
-        Save();
+        SaveSoon();
         return upgradeCost > 0
             ? $"pagaste {Currency.Format(upgradeCost)} y {Currency.Format(fee)} a los obreros para mejorar tu casa a {StageName(next)}: estará lista en un día"
             : $"pagaste {Currency.Format(fee)} a los obreros por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista en 8 horas";
@@ -1674,7 +1674,7 @@ public partial class GuildBootstrap
         h.Seed = NextHomeSeed(h.Seed);
         Log($"{a.ShownName} cambió el estilo de su casa en la parcela {h.Plot + 1}", LogTab.Town, a);
         RefreshTown();
-        Save();
+        SaveSoon();
         return $"cambiaste el estilo de tu casa en la parcela {h.Plot + 1}";
     }
 
@@ -1824,7 +1824,7 @@ public partial class GuildBootstrap
         if (guild.PlotPrice == before) return;
         Log($"Precio de la parcela: {Currency.Format(guild.PlotPrice)}", LogTab.Town);
         if (HasTerritory()) territory.RefreshSignPrices();
-        Save();
+        SaveSoon();
     }
 
     public void ChangeBuyShare(int steps)
@@ -1832,7 +1832,7 @@ public partial class GuildBootstrap
         if (steps == 0) return;
         guild.SetBuyShare(guild.BuyShare + steps * Guild.BuyShareStep);
         Log($"El gremio compra recursos al {guild.BuyShare} % del precio de la Corona", LogTab.Sales);
-        Save();
+        SaveSoon();
     }
 
     static string Capital(string s) => char.ToUpperInvariant(s[0]) + s.Substring(1);
