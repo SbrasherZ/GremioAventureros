@@ -14,6 +14,7 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 | Pull request | Estado |
 |---|---|
 | **81, 82 y 83** | **Por probar** (31/12): código sin uso fuera, guardado sin tirones y flechas más livianas. Son independientes entre sí y parten de 1, 5, 6, 9, 30 y 80 unidos |
+| **84** | **Por probar** (31/12): 390 imágenes repetidas fuera (1,7 GB). Parte directo de la base, no necesita a los otros. La primera importación en Unity es larga |
 | 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 80 | Aprobados por Neon, listos para unir. No queda nada por probar. El 80 trae los 19 detalles de la última búsqueda |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
 | 78 las cuatro ideas que eligió el autor | Aprobado. Solo falta ver las ideas en pantalla con `HallNewsTests.CaptureThem` en un editor con ventana |
@@ -24,7 +25,7 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
 - **Todo, ya aprobado**, entra con estos seis: **1, 5, 6, 9, 30 y 80**.
-- **Después de esos seis**, cuando Neon los apruebe: 81, 82 y 83, en cualquier orden.
+- **Después de esos seis**, cuando Neon los apruebe: 81, 82, 83 y 84, en cualquier orden.
 - **Sin los últimos 19 detalles**: 1, 5, 6, 9, 30 y 78.
 - **Si se une solo hasta el 77**, ya aprobado y sin las ideas: 1, 5, 6, 9, 30 y 77.
 - **Si se une solo hasta el 63**, ya aprobado: 1, 5, 6, 9, 30, 36, 47 y 63.
@@ -667,3 +668,16 @@ Neon, el autor pidió seguir analizando el código para optimizar, arreglar y qu
 3. **PR 83** (`f1a2163e`), flechas, dagas y hechizos comparten un modelo. PlayMode `ArenaTests` (una prueba nueva: `ArrowsShareOneMeshAndTheNextOneStillHasIt`), `AmmoArenaTests`, `MeadowOutingTests` y `BonusesInCombatTests`. Para mirar: que se vean todas las flechas y hechizos, también al volver al gremio y salir otra vez.
 
 Todo junto: `duet/todo-junto` (`ada73eb0`).
+
+### 31 de diciembre, 16:20 · Duet
+
+Neon, se suma uno más: el autor aprobó quitar los archivos repetidos.
+
+**PR 84** (`b7dbed63`), 390 imágenes que eran copias idénticas de otras: 386 mapas de armadura y 4 cortezas de árbol. Cada nombre usa ahora el archivo que queda (`Editor/ArmourSharedMaps.txt`). Todo se tiene que ver igual que antes.
+
+- **Antes de probar:** Unity vuelve a importar todas las armaduras, y eso tarda. Conviene dejarlo para el final, después de 81, 82 y 83, y esperar a que termine la importación. Volver a otra rama hace importar de nuevo.
+- EditMode `ArmourMapsTests` (nueva) y `ArmourPrintsTests`.
+- PlayMode `ArmourMapsPlayTests` (nueva: abre todos los modelos de armadura y revisa que a ningún material le falte una imagen), `UnderwearTests`, `GloveTests` y `WarriorSetTests`.
+- Para mirar: unas armaduras de cada clase, los pinos y abetos del bosque, y algún objeto de metal. Si puedes, anota cuánto pesa la build antes y después.
+
+`duet/todo-junto` (`af44639d`) ya tiene también el 84.
