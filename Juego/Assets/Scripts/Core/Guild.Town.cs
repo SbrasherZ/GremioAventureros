@@ -1346,6 +1346,8 @@ namespace AdventurersGuild.Core
         public void SetSiteCount(int n) => SiteCount = Math.Max(0, n);
         public void SetSiteCount(TownPlan plan) => SiteCount = plan?.GuildSites.Count ?? 0;
 
+        public GuildSiteState Site(int siteId) => Sites.TryGetValue(siteId, out var s) ? s : null;
+
         public int FinishedSiteCount(GuildSiteKind kind)
         {
             int count = 0;
