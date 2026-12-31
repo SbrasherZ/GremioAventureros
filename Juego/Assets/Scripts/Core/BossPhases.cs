@@ -16,7 +16,6 @@ namespace AdventurersGuild.Core
         public const float Phase3SpeedFactor = 1.25f;
 
         public const float TransitionRoarRadius = 6.0f;
-        public const float TransitionRoarPoise = 30f;
     }
 
     public sealed class BossPhaseState

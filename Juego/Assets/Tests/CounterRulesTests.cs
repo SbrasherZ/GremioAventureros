@@ -51,6 +51,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(2, SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(now))).CounterLevel);
         }
 
+#if UNITY_5_3_OR_NEWER
         [Test]
         public void QueuesStandInFrontOfTheirWindowWhicheverWayTheCounterFaces()
         {
@@ -79,5 +80,6 @@ namespace AdventurersGuild.Core.Tests
                 if (!placed) GuildHall.ClearCounterPlacement();
             }
         }
+#endif
     }
 }

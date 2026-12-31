@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -32,6 +33,20 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(ShowcaseTuning.CanteenId, Canteen.LeavesId);
             Assert.IsNull(Consumables.Find("piedra"));
             Assert.IsNull(Consumables.Find(null));
+        }
+
+        // Player report (2026-12-28): what is gathered outdoors could not be eaten.
+        [Test]
+        public void EveryFruitAndVegetableIsASmallMeal()
+        {
+            foreach (var id in ForestLootTuning.VegetableIds.Concat(new[] { ForestLootTuning.AppleId, ForestLootTuning.MushroomId, ForestLootTuning.BerryId }))
+            {
+                var def = Consumables.Find(id);
+                Assert.IsNotNull(def, id);
+                Assert.AreEqual(ConsumableKind.Food, def.Kind, id);
+                Assert.Greater(def.Hunger, 0, id);
+                Assert.Less(def.Hunger, NeedsTuning.BreadRestores / 2.0, id + ": a snack, far from a loaf");
+            }
         }
 
         [Test]

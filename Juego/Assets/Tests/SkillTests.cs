@@ -2153,6 +2153,7 @@ namespace AdventurersGuild.Core.Tests
             }
         }
 
+#if UNITY_5_3_OR_NEWER
         [Test]
         public void ExpectedHitMatchesArenaNonCritBlowAcrossClassesAndGrowsWithMainStat()
         {
@@ -2199,6 +2200,7 @@ namespace AdventurersGuild.Core.Tests
             }
         }
 
+#endif
         // ---- Per-skill effect tests: every catalogue skill pays its cost, starts its cooldown and does what its recipe says. ----
 
         static SkillRecipe Pick(SkillRecipe[] set, string id) => System.Array.Find(set, r => r.Id == id);

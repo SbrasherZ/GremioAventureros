@@ -32,8 +32,6 @@ namespace AdventurersGuild.Core
 
         public (int X, int Z) Goal { get; }
         public int MaxRadius { get; }
-        public int Width => map.Width;
-        public int Height => map.Height;
 
         public CaveFlow(CaveMap map, int goalX, int goalZ, int maxRadius = CaveNavTuning.FlowRadius)
         {

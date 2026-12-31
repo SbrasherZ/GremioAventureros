@@ -205,14 +205,6 @@ namespace AdventurersGuild.Core
             drop = RollDrop(vein, rng, gatheringLevel, kingdom);
             return true;
         }
-
-        public static bool TryMineCell(CaveVein vein, int cellIndex, Random rng, out MineDrop drop, int gatheringLevel = GatherTuning.MinLevel, KingdomId kingdom = KingdomId.None)
-        {
-            drop = default;
-            if (vein == null || cellIndex < 0 || cellIndex >= vein.Cells.Count) return false;
-            var (x, z) = vein.Cells[cellIndex];
-            return TryMineCell(vein, x, z, rng, out drop, gatheringLevel, kingdom);
-        }
     }
 
     // While E is held on a vein or a trunk, a mark runs along a strip, once every other swing: a click as it crosses the gold

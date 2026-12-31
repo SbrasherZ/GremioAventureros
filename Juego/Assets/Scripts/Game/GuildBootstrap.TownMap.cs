@@ -191,7 +191,7 @@ public partial class GuildBootstrap
         if (!guild.StartSite(selectedMapSite, kind)) return false;
         confirmingSiteDemolish = false;
         int days = Guild.SiteCost(kind).days;
-        Log($"Obra del gremio: {SiteKindName(kind)} en el solar {selectedMapSite + 1} (falta {days} {(days == 1 ? "día" : "días")})", LogTab.Town);
+        Log($"Obra del gremio: {SiteKindName(kind)} en el solar {selectedMapSite + 1} ({(days == 1 ? "falta" : "faltan")} {days} {(days == 1 ? "día" : "días")})", LogTab.Town);
         Save();
         townMapDirty = true;
         RefreshTownMapTexture();
@@ -205,7 +205,7 @@ public partial class GuildBootstrap
         confirmingSiteDemolish = false;
         int nextLevel = Math.Min(Guild.FairMaxLevel, site.Level + 1);
         int days = Guild.FairUpgradeCost(nextLevel).days;
-        Log($"Obra del gremio: mejora de Feria a nivel {nextLevel} en el solar {selectedMapSite + 1} (falta {days} {(days == 1 ? "día" : "días")})", LogTab.Town);
+        Log($"Obra del gremio: mejora de Feria a nivel {nextLevel} en el solar {selectedMapSite + 1} ({(days == 1 ? "falta" : "faltan")} {days} {(days == 1 ? "día" : "días")})", LogTab.Town);
         Save();
         RefreshTown();
         townMapDirty = true;
@@ -247,7 +247,7 @@ public partial class GuildBootstrap
         if (!guild.StartGuildBuild(planPlot, seed)) return false;
         PickWidestDoor(planPlot.Id);
         string kind = guild.IsBusiness(planPlot.Id) ? "tienda" : "casa";
-        Log($"Obra del gremio: {kind} en la parcela {planPlot.Id + 1}, lista en {Guild.GuildBuildDays} días. En construcción, mirándola: F cambia el diseño, R gira la puerta", LogTab.Town);
+        Log($"Obra del gremio: {kind} en la parcela {planPlot.Id + 1}, lista en {Guild.GuildBuildDays} días. En construcción, mirándola: {(kind == "casa" ? "F cambia el diseño, " : "")}R gira la puerta", LogTab.Town);
         Save();
         RefreshTown();
         townMapDirty = true;
@@ -598,7 +598,7 @@ public partial class GuildBootstrap
                 : Loc.T("En venta", "For sale");
         if (home.Building)
         {
-            if (home.GuildBuilt)
+            if (home.GuildBuilt && home.Owner == null) // once sold, the works are its owner's
                 return Loc.IsEnglish ? $"Guild construction, {GuildBuildRemainingHours(home)}h left" : $"En obra del gremio, faltan {GuildBuildRemainingHours(home)} h";
             HomeStage targetStage = home.Stage < HomeStage.Manor ? home.Stage + 1 : home.Stage;
             return Loc.IsEnglish ? $"Building: {StageName(targetStage)}" : $"En obra: {StageName(targetStage)}";
@@ -940,7 +940,7 @@ public partial class GuildBootstrap
         var openPlot = territory.PlotByPlanId(planId);
         var home = guild.Homes.Find(h => h.Plot == planId);
         bool isBusiness = (home != null && home.IsShop) || guild.IsBusiness(planId);
-        int price = openPlot != null ? PlotPrice(openPlot) : guild.PriceFor(planPlot);
+        int price = home != null && home.ForSale ? ResalePriceFor(home) : openPlot != null ? PlotPrice(openPlot) : guild.PriceFor(planPlot);
         string stateText = PlotStateText(planId, openPlot, home);
         string nobody = Loc.T("nadie", "nobody");
         string ownerName = home?.Owner != null ? home.Owner.ShownName : nobody;
@@ -1135,10 +1135,12 @@ public partial class GuildBootstrap
             : Loc.T("Demoler (devuelve la mitad)", "Demolish (50% refund)");
         if (GUILayout.Button(demolishLabel, UiTheme.Button, GUILayout.Height(btnH)))
         {
-            if (confirmingSiteDemolish)
-                DemolishSelectedSite();
-            else
+            if (!confirmingSiteDemolish)
+            {
                 confirmingSiteDemolish = true;
+                HudKit.Settle(); // the question is read before it is answered
+            }
+            else if (!HudKit.Settling) DemolishSelectedSite();
         }
     }
 }

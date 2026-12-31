@@ -447,6 +447,10 @@ namespace AdventurersGuild.Core.Tests
             var selvarda = new Guild { Kingdom = KingdomId.Selvarda, Copper = 100000 };
 
             // Buildings and decorations: charged matches CostOf/DecorationCost, refund never exceeds paid.
+            // The first mission board is free everywhere (DECISIONES 2026-12-28): the rule applies from the second one on.
+            Assert.AreEqual((0, 0), (none.CostOf(Building.MissionBoard), selvarda.CostOf(Building.MissionBoard)));
+            Assert.IsTrue(none.Build(Building.MissionBoard) && selvarda.Build(Building.MissionBoard));
+            Assert.AreEqual((100000, 100000), (none.Copper, selvarda.Copper));
             foreach (Building b in Enum.GetValues(typeof(Building)))
             {
                 Assert.AreEqual(Guild.Cost(b), none.CostOf(b));

@@ -12,10 +12,20 @@ namespace AdventurersGuild.Core
         public Enemy Enemy;
         public readonly List<(Resource resource, int units)> Items = new List<(Resource, int)>();
         public int Bought, Paid, Kept;          // units the guild bought, the copper it paid for them, units the party kept
+        public int ToEat;                       // and the fruits and vegetables they keep in their packs to eat
         public bool NotBought, NoMoney, Full;   // why some were kept: the Boss does not buy them, the till ran short, the stock is full
         public bool AwaitsBoss;                 // or they wait for the Boss to accept them at the counter
+        public int SoldAway;                    // units that did not fit in the pack and went to the fair or the merchant
 
         public int Units => Items.Sum(i => i.units);
+
+        public void Add(Resource r, int units)
+        {
+            if (r == null || units <= 0) return;
+            int i = Items.FindIndex(x => x.resource.Id == r.Id);
+            if (i < 0) Items.Add((r, units));
+            else Items[i] = (r, Items[i].units + units);
+        }
 
         // "3 pieles de lobo y 1 trozo de mineral de hierro".
         public string Describe()
@@ -38,8 +48,6 @@ namespace AdventurersGuild.Core
         public int Level = 1;
         public bool Upgrading;
         public double UpgradeStartDay;
-
-        public bool Finished => !Building;
     }
 
     // An adventurer's plot and what stands on it. Building: the next stage or upgrade is paid and finishes after Guild.StageBuildDays (an upgrade: UpgradeBuildDays).
@@ -125,24 +133,31 @@ namespace AdventurersGuild.Core
 
         // Deterministic from the guild's seed, the day and the resource, scaled by active price events
         // (Crown orders now; wars, harvests and taxes will plug in later).
-        public int PriceOn(Resource r, int day)
+        public int PriceOn(Resource r, int day, bool withCrownOrder = true)
         {
             double wave = SaveFormat.StableHash($"{Seed}/{day}/{r.Id}") % 2001 / 1000.0 - 1;
-            return Math.Max(1, (int)Math.Round(r.Price * (1 + PriceSwing * wave) * PriceIndexOn(day) * EventMultiplierOn(r.Id, day), MidpointRounding.AwayFromZero));
+            return Math.Max(1, (int)Math.Round(r.Price * (1 + PriceSwing * wave) * PriceIndexOn(day) * EventMultiplierOn(r.Id, day, withCrownOrder), MidpointRounding.AwayFromZero));
         }
 
         public int PriceToday(Resource r) => PriceOn(r, Day);
 
         // What the Crown would pay today for everything in stock (resources the data no longer knows are worth nothing),
-        // plus the loose value older saves had. SaleValue: only what C sells (all but what is kept for the display cases).
+        // plus the loose value older saves had. SaleValue: only what C sells (neither what the counter lists nor what the Boss said not to sell).
         public int StockValue => ValueOf(_ => true);
-        public int SaleValue => ValueOf(id => UseOf(id) != ResourceUse.Shop);
+        public int SaleValue => ValueOf(id => UseOf(id) == ResourceUse.Crown);
+        public int SaleUnits => Stock.Sum(pair => Story.FindResource(pair.Key) is Resource r && !IsGoods(r) && UseOf(pair.Key) == ResourceUse.Crown ? pair.Value : 0);
 
         int ValueOf(Func<string, bool> which)
         {
             int value = ResourceValue;
+            var order = ActiveCrownOrder;
             foreach (var pair in Stock)
-                if (which(pair.Key) && Story.FindResource(pair.Key) is Resource r && !IsGoods(r)) value += pair.Value * PriceToday(r);
+                if (which(pair.Key) && Story.FindResource(pair.Key) is Resource r && !IsGoods(r))
+                {
+                    // The Crown pays its order's price only for what it still lacks; the rest goes at the day's price.
+                    int ordered = order?.ResourceId == pair.Key ? Math.Clamp(order.Wanted - order.Delivered, 0, pair.Value) : 0;
+                    value += ordered * PriceToday(r) + (pair.Value - ordered) * PriceOn(r, Day, withCrownOrder: false);
+                }
             return Kingdoms.ApplySalePrice(Kingdom, value);
         }
 
@@ -192,7 +207,20 @@ namespace AdventurersGuild.Core
             if (fromEnemy != null && fromEnemy.Id == WoodId) enemyUnits = ReduceWoodDrop(enemyUnits);
             if (fromPlace != null && placeUnits > 0) h.Items.Add((fromPlace, placeUnits));
             if (fromEnemy != null && enemyUnits > 0) h.Items.Add((fromEnemy, enemyUnits));
+            if (!m.IsDungeon && !m.IsAscension && result != MissionResult.Defeat) BringFood(h, partySize, rng);
             return h;
+        }
+
+        // On top of the rest: from a farm, wheat; from any other place, a few fruits or vegetables of one kind.
+        void BringFood(Haul h, int partySize, Random rng)
+        {
+            for (int i = 0; i < partySize; i++)
+            {
+                if (h.Place != null && h.Place.Farm && rng.Next(100) < NeedsTuning.FarmWheatPercent)
+                    h.Add(Story.FindResource(NeedsTuning.WheatId), rng.Next(NeedsTuning.FarmWheatMin, NeedsTuning.FarmWheatMax + 1));
+                else if (rng.Next(100) < NeedsTuning.ForagePercent)
+                    h.Add(Story.FindResource(ForagedFoods[rng.Next(ForagedFoods.Count)]), rng.Next(NeedsTuning.ForageMin, NeedsTuning.ForageMax + 1));
+            }
         }
 
         // The resources belong to whoever brought them: the units are dealt round the party into their packs, and each one sells
@@ -228,10 +256,11 @@ namespace AdventurersGuild.Core
                 a.Pack.Remove(NeedsTuning.WheatId);
             }
             int paid = 0;
-            var (woodNeed, stoneNeed) = MaterialsNeeded(a);
+            var (woodNeed, stoneNeed) = MaterialsToKeep(a);
             var home = HomeOf(a);
             var shop = ShopOf(a);
             bool stockedShop = false;
+            var kept = new Dictionary<string, int>();
             foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
             {
                 int n = SpareUnits(a, id, woodNeed, stoneNeed, home), buy = 0;
@@ -256,6 +285,7 @@ namespace AdventurersGuild.Core
                     }
                     h.Bought += buy;
                     h.Kept += n - buy;
+                    if (n > buy) kept[id] = n - buy;
                     int leftover = n - buy;
                     if (!waits && leftover > 0 && r != null && shop != null)
                     {
@@ -274,10 +304,11 @@ namespace AdventurersGuild.Core
                 MoveNeededToChest(a, home, WoodId, woodNeed);
                 MoveNeededToChest(a, home, StoneId, stoneNeed);
             }
-            int excess = a.Pack.Values.Sum() - PackCapacityOf(a);
+            // The potions an alchemist brews and nobody buys by hand take no room from its food: they stop at a few of each (CarriesEnough).
+            int excess = a.Pack.Values.Sum() - PackCount(a, ManaPotionId) - PackCount(a, VigorPotionId) - PackCapacityOf(a);
             if (excess > 0 && shop != null)
             {
-                foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+                foreach (var id in FoodLast(a))
                 {
                     if (excess <= 0) break;
                     if (Story.FindResource(id) == null) continue;
@@ -292,7 +323,7 @@ namespace AdventurersGuild.Core
             }
             if (excess > 0 && home != null)
             {
-                foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+                foreach (var id in FoodLast(a))
                 {
                     if (excess <= 0) break;
                     int room = Math.Max(0, HomeChestCapacity - home.Chest.Values.Sum());
@@ -303,11 +334,12 @@ namespace AdventurersGuild.Core
                     excess -= move;
                 }
             }
+            var carried = new Dictionary<string, int>(a.Pack);
             if (excess > 0 && shop == null)
                 TrySellExcessAtFair(a, ref excess);
             if (excess > 0)
             {
-                foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+                foreach (var id in FoodLast(a))
                 {
                     if (excess <= 0) break;
                     var r = Story.FindResource(id);
@@ -323,6 +355,14 @@ namespace AdventurersGuild.Core
                     excess -= sell;
                 }
             }
+            foreach (var pair in kept) // what was just sold elsewhere is not kept
+            {
+                int had = carried.TryGetValue(pair.Key, out int c) ? c : 0;
+                int sold = Math.Min(pair.Value, had - PackCount(a, pair.Key));
+                h.Kept -= sold;
+                h.SoldAway += sold;
+            }
+            h.ToEat += ForagedFoods.Sum(id => ForagedToKeep(a, id));
             if (stockedShop) RefillSaleList(shop);
             h.Paid += paid;
             return paid;
@@ -331,12 +371,12 @@ namespace AdventurersGuild.Core
         bool GuildBuys(Resource r) =>
             r != null && !r.Crafted && string.IsNullOrEmpty(r.Goods) && UseOf(r.Id) != ResourceUse.NotBought;
 
-        // Pack units their owner does not need to start building (what the home chest already holds counts).
-        static int SpareUnits(Adventurer a, string id, int woodNeed, int stoneNeed, Home home)
+        // Pack units their owner does not need to start building (what the home chest already holds counts) nor keeps to eat.
+        int SpareUnits(Adventurer a, string id, int woodNeed, int stoneNeed, Home home)
         {
             int keepGoal = id == WoodId ? woodNeed : id == StoneId ? stoneNeed : 0;
             int inChest = home != null && home.Chest.TryGetValue(id, out int c) ? c : 0;
-            return Math.Max(0, a.Pack[id] - Math.Max(0, keepGoal - inChest));
+            return Math.Max(0, a.Pack[id] - Math.Max(0, keepGoal - inChest) - ForagedToKeep(a, id));
         }
 
         // The till pays for units out of an adventurer's pack, which go into the stock; it remembers whether the price was fair.
@@ -353,6 +393,10 @@ namespace AdventurersGuild.Core
             if (good) Feel(a, MoodCause.GoodSale);
         }
 
+        // What does not fit goes out in this order: the food its owner keeps to eat is the last to leave.
+        List<string> FoodLast(Adventurer a) =>
+            a.Pack.Keys.OrderBy(id => ForagedToKeep(a, id) > 0).ThenBy(id => id, StringComparer.Ordinal).ToList();
+
         bool TrySellExcessAtFair(Adventurer a, ref int excess)
         {
             if (a == null || excess <= 0) return false;
@@ -363,7 +407,7 @@ namespace AdventurersGuild.Core
             int remaining = excess;
             int fairPay = 0, merchantPay = 0;
             var plan = new List<(string id, int sell, int pay)>();
-            foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+            foreach (var id in FoodLast(a))
             {
                 if (remaining <= 0) break;
                 var r = Story.FindResource(id);
@@ -451,21 +495,22 @@ namespace AdventurersGuild.Core
         }
 
         // At dawn the travelling merchant buys whatever the adventurers still hold in their packs and home chests (except
-        // materials kept for an unstarted house), cheaply (MerchantPrice): nothing piles up. The money comes from outside.
+        // materials kept for an unstarted house and the food they gathered to eat), cheaply (MerchantPrice): nothing piles up. The money comes from outside.
         // Never touches shop deposits or sale lists.
         void MerchantBuysPacks(Dawn dawn)
         {
             foreach (var a in Adventurers)
             {
-                var (woodNeed, stoneNeed) = MaterialsNeeded(a);
+                var (woodNeed, stoneNeed) = MaterialsToKeep(a);
                 var home = HomeOf(a);
                 var ids = new HashSet<string>(a.Pack.Keys, StringComparer.Ordinal);
                 if (home != null) ids.UnionWith(home.Chest.Keys);
                 foreach (var id in ids)
                 {
                     int keep = id == WoodId ? woodNeed : id == StoneId ? stoneNeed : 0;
+                    int toEat = ForagedToKeep(a, id); // in the pack, which is what they eat from
                     int owned = Owned(a, id);
-                    int sell = Math.Max(0, owned - keep);
+                    int sell = Math.Max(0, owned - keep - toEat);
                     if (sell == 0) continue;
                     var r = Story.FindResource(id);
                     if (r != null && (r.Crafted || !string.IsNullOrEmpty(r.Goods))) continue;
@@ -474,21 +519,21 @@ namespace AdventurersGuild.Core
                     a.Copper += pay;
                     dawn.MerchantPaid += pay;
                     dawn.MerchantUnits += sell;
-                    int fromPack = Math.Min(sell, PackCount(a, id));
+                    int fromPack = Math.Min(sell, PackCount(a, id) - toEat);
                     if (fromPack > 0) Take(a.Pack, id, fromPack);
                     if (sell > fromPack && home != null) Take(home.Chest, id, sell - fromPack);
                 }
             }
         }
 
-        // The Crown buys the stock at today's prices, except what is kept for the display cases; with debt it withholds 25 % of the sale until it is paid off.
+        // The Crown buys the stock at today's prices, except what is on the counter's list or marked not to be sold; with debt it withholds 25 % of the sale until it is paid off.
         public int SellResources()
         {
             int amount = SaleValue;
             var order = ActiveCrownOrder;
             int delivered = 0;
             foreach (var id in Stock.Keys.ToList())
-                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) != ResourceUse.Shop)
+                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) == ResourceUse.Crown)
                 {
                     if (order != null && id == order.ResourceId) delivered += Stock[id];
                     Stock.Remove(id);
@@ -556,7 +601,7 @@ namespace AdventurersGuild.Core
             {
                 if (pair.Value < 1 || string.IsNullOrEmpty(pair.Key)) continue;
                 int units = OnShelf(pair.Key);
-                if (units <= 0) continue;
+                if (units <= 0 || pair.Key == PotionId && a.Potions >= CarryPotions || pair.Key == AntidoteId && a.Antidotes > 0 || pair.Key == BigPackId && a.BigPack) continue;
                 if (Story?.FindResource(pair.Key) is Resource r && !IsGoods(r))
                     candidates.Add((pair.Key, units, pair.Value, r));
             }
@@ -565,8 +610,31 @@ namespace AdventurersGuild.Core
                 int cmp = y.units.CompareTo(x.units);
                 return cmp != 0 ? cmp : string.CompareOrdinal(x.id, y.id);
             });
+            var bought = BuyFirst(a, candidates.ConvertAll(c => (c.id, c.listingPrice, c.r)), out price);
+            if (bought != null) a.SuppliesToday++;
+            return bought;
+        }
+
+        // Hungry, with nothing to eat on them and no bread to be had: the cheapest food on the open counter, a dish or fruit.
+        public Resource TryBuyMeal(Adventurer a, out int price)
+        {
+            price = 0;
+            if (a == null || a == PlayerAdventurer || !BuysByItself || a.Hunger >= NeedsTuning.EatBelow || a.Bread > 0
+                || ForagedFoods.Any(id => PackCount(a, id) > 0 && !IsCrownOrdered(id))) return null;
+            var food = new List<(string id, int listingPrice, Resource r)>();
+            foreach (var pair in Listings)
+                if (pair.Value >= 1 && !string.IsNullOrEmpty(pair.Key) && OnShelf(pair.Key) > 0 && !IsCrownOrdered(pair.Key) && Story?.FindResource(pair.Key) is Resource r
+                    && (ForagedFoods.Contains(pair.Key) || Consumables.Find(pair.Key) is ConsumableDef { Kind: ConsumableKind.Food })) food.Add((pair.Key, pair.Value, r));
+            food.Sort((x, y) => x.listingPrice != y.listingPrice ? x.listingPrice.CompareTo(y.listingPrice) : string.CompareOrdinal(x.id, y.id));
+            return BuyFirst(a, food, out price);
+        }
+
+        // The first of them that the adventurer accepts and can afford, off its slot; the money to the till.
+        Resource BuyFirst(Adventurer a, List<(string id, int listingPrice, Resource r)> candidates, out int price)
+        {
+            price = 0;
             int accepted = AcceptedMarkup(a);
-            foreach (var (id, _, listingPrice, r) in candidates)
+            foreach (var (id, listingPrice, r) in candidates)
             {
                 int maxPrice = PriceToday(r) * (100 + accepted) / 100;
                 int effectivePrice = Kingdoms.ApplySalePrice(Kingdom, listingPrice);
@@ -575,12 +643,22 @@ namespace AdventurersGuild.Core
                 a.Copper -= price;
                 Copper += price;
                 ShopIncomeToday += price;
-                a.SuppliesToday++;
                 Take(ShelfUnits, id, 1);
+                HandOver(a, id);
                 a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                 return r;
             }
             return null;
+        }
+
+        // What can serve the buyer reaches it: potions and fruit are carried, a dish is eaten there. Materials are used up, as ever.
+        static void HandOver(Adventurer a, string id)
+        {
+            if (id == PotionId) a.Potions++;
+            else if (id == AntidoteId) a.Antidotes++;
+            else if (id == BigPackId) a.BigPack = true;
+            else if (ForagedFoods.Contains(id)) Add(a.Pack, id, 1);
+            else if (Consumables.Find(id) is ConsumableDef def && def.Kind == ConsumableKind.Food) ConsumableRules.ApplyNeeds(def, a);
         }
 
         // Adventurer mode: buys units of a guild-listed resource from its slot into PlayerGear. All or nothing.
@@ -786,7 +864,7 @@ namespace AdventurersGuild.Core
         // One home plot per adventurer. Money goes from the adventurer to the till. Also buys a resale home on the plot.
         public bool BuyPlot(Adventurer a, int plot, int seed, double priceFactor = 1.0)
         {
-            if (a == null || plot < 0 || HomeOf(a) != null || IsBusiness(plot)) return false;
+            if (a == null || !Adventurers.Contains(a) || plot < 0 || HomeOf(a) != null || IsBusiness(plot)) return false;
             var resale = ResaleHome(plot);
             if (resale != null) return BuyResale(a, resale, priceFactor);
             int price = PriceFor(priceFactor);
@@ -849,7 +927,7 @@ namespace AdventurersGuild.Core
             {
                 if (need <= 0) break;
                 if (IsOwnInput(shop, id)) continue; // a crafter keeps the materials of its own recipes in the deposit
-                int move = Math.Min(need, shop.ShopStock[id]);
+                int move = Math.Min(SaleRoomFor(shop, id, need), shop.ShopStock[id]);
                 if (move <= 0) continue;
                 Take(shop.ShopStock, id, move);
                 Add(shop.ShopForSale, id, move);
@@ -938,12 +1016,6 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        public bool BuyResale(Adventurer a, Home h, TownPlan plan)
-        {
-            var plot = h != null ? plan?.Plot(h.Plot) : null;
-            return BuyResale(a, h, plot != null ? (IsBusiness(plot.Id) ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor) : 1.0);
-        }
-
         public bool BuyResaleShop(Adventurer a, Home h, double priceFactor = 1.0)
         {
             if (a == null || h == null || !h.IsShop || !h.ForSale || h.Owner != null || ShopOf(a) != null || !Homes.Contains(h)) return false;
@@ -958,12 +1030,6 @@ namespace AdventurersGuild.Core
             h.Owed = price - paid;
             h.ForSale = false;
             return true;
-        }
-
-        public bool BuyResaleShop(Adventurer a, Home h, TownPlan plan)
-        {
-            var plot = h != null ? plan?.Plot(h.Plot) : null;
-            return BuyResaleShop(a, h, plot != null ? TownTuning.PriceFactor(plot.District, true) : 1.0);
         }
 
         // Maps saved grid plot indices onto the plan's default sale order (highest price factor first, then id).
@@ -985,6 +1051,13 @@ namespace AdventurersGuild.Core
             var h = HomeOf(a);
             if (h == null || h.Building || h.Stage >= HomeStage.Cottage) return (0, 0);
             return MaterialsFor(h.Stage + 1);
+        }
+
+        // What an adventurer does not sell: the materials above or, while the workers build a stage, those of the one after it.
+        (int wood, int stone) MaterialsToKeep(Adventurer a)
+        {
+            var h = HomeOf(a);
+            return h != null && h.Building && h.Stage + 1 < HomeStage.Cottage ? MaterialsFor(h.Stage + 2) : MaterialsNeeded(a);
         }
 
         // Buys missing wood and stone for an unstarted plot: first from other adventurers who do not need them (at Price),
@@ -1018,7 +1091,7 @@ namespace AdventurersGuild.Core
                 foreach (var seller in Adventurers)
                 {
                     if (seller == a || need <= 0) continue;
-                    var (sWood, sStone) = MaterialsNeeded(seller);
+                    var (sWood, sStone) = MaterialsToKeep(seller);
                     int keep = id == WoodId ? sWood : sStone;
                     int avail = Math.Max(0, Owned(seller, id) - keep);
                     int unitPrice = seller == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, r.Price) : r.Price;
@@ -1458,26 +1531,6 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        public static (int wood, int stone, string extraId, int extraCount, int copper) SiteDemolishRefund(GuildSiteState site)
-        {
-            if (site == null) return (0, 0, null, 0, 0);
-            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(site.Kind);
-            if (site.Kind == GuildSiteKind.Fair && !site.Building)
-            {
-                int paidToLevel = Math.Min(FairMaxLevel, Math.Clamp(site.Level, 1, FairMaxLevel) + (site.Upgrading ? 1 : 0));
-                for (int level = 2; level <= paidToLevel; level++)
-                {
-                    var up = FairUpgradeCost(level);
-                    wood += up.wood;
-                    stone += up.stone;
-                    extraCount += up.extraCount;
-                    copper += up.copper;
-                }
-            }
-            return (wood / SiteDemolishRefundDivisor, stone / SiteDemolishRefundDivisor, extraId,
-                extraCount / SiteDemolishRefundDivisor, copper / SiteDemolishRefundDivisor);
-        }
-
         public (int wood, int stone, string extraId, int extraCount, int copper) SiteDemolishRefundOf(GuildSiteState site)
         {
             if (site == null) return (0, 0, null, 0, 0);
@@ -1527,6 +1580,7 @@ namespace AdventurersGuild.Core
         void Unlist(Adventurer a)
         {
             Forget(a);
+            PendingReplies.RemoveAll(p => p != null && a.Name != null && p.AdventurerName == a.Name); // nobody answers a note from the grave
             trainingsToday.Remove(a);
             fairRentersToday.Remove(a);
             foreach (var p in Away) p.Members.Remove(a);
@@ -1538,7 +1592,7 @@ namespace AdventurersGuild.Core
         }
 
         // Someone died: remove from the guild and its relationships, record a deed, and put any home up for resale.
-        public void Bury(Adventurer a, string deed = null)
+        public void Bury(Adventurer a, string deed = null, string place = null)
         {
             if (a == null) return;
             foreach (var other in Adventurers)
@@ -1546,7 +1600,7 @@ namespace AdventurersGuild.Core
                 if (other == null || other == a) continue;
                 if (Affinity(other, a) >= FriendAffinity || AreCouple(other, a))
                 {
-                    other.Memories.Add(MemoryKind.FriendDied, a.Name, null, Day, Feeling.Affection, MemoryWeights.FriendDied);
+                    other.Memories.Add(MemoryKind.FriendDied, a.Name, place, Day, Feeling.Affection, MemoryWeights.FriendDied);
                     AddHappiness(other, FriendDiedHappiness);
                     Feel(other, MoodCause.FriendDied, a.Name);
                 }

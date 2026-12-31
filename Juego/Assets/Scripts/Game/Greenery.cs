@@ -724,8 +724,6 @@ public sealed class GreeneryField : MonoBehaviour
         return removed;
     }
 
-    public bool Has(int id) => byId.ContainsKey(id);
-
     // Triangles of the full mesh of the instance with this id; 0 when there is none.
     public int TrianglesOf(int id) => byId.TryGetValue(id, out var at) ? Greenery.Kinds[at.group.Kind].Triangles(0) : 0;
 

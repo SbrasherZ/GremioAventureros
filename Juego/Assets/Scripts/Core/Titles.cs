@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AdventurersGuild.Core
 {
@@ -285,7 +286,7 @@ namespace AdventurersGuild.Core
             Check(TitleId.EndOfTheMonth, g.Day >= 5 && g.Copper < 100);
             Check(TitleId.NoGrass, g.Day >= 30);
             Check(TitleId.OneMoreRun, g.DungeonsCompleted >= 25);
-            Check(TitleId.Landlord, g.Homes.Count >= 10);
+            Check(TitleId.Landlord, g.Homes.Count(h => h.Finished || h.IsShop && !h.Building) >= 10); // not the bare plots
             Check(TitleId.ServerAdmin, g.Adventurers.Count >= 20);
             Check(TitleId.IDelegate, g.TavernWaiter);
             Check(TitleId.LevelCapForNow, (g.PlayerStats?.Level ?? 1) >= BossXp.MaxLevel);

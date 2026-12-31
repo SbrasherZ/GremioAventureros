@@ -91,7 +91,6 @@ namespace AdventurersGuild.Core
         }
 
         public bool IsHorizontal => ZMin == ZMax;
-        public bool IsVertical => XMin == XMax;
         public int Length => (XMax - XMin) + (ZMax - ZMin);
 
         public CellEdge CenteredSlice(int width)
@@ -242,9 +241,7 @@ namespace AdventurersGuild.Core
 
     public class Room
     {
-        public const int BasementFloor = -1;
         public const int GroundFloor = 0;
-        public const int UpperFloor = 1;
 
         public int Id { get; internal set; }
         public RoomKind Kind { get; internal set; }
@@ -304,9 +301,6 @@ namespace AdventurersGuild.Core
 
         public static int Cost(RoomKind kind, CellRect rect) =>
             rect.Area * GuildPlanTuning.CostPerSquareMetre(kind);
-
-        public int Cost(int roomId) =>
-            FindRoom(roomId) is Room r ? Cost(r.Kind, r.Rect) : 0;
 
         public static int ResizeCost(RoomKind kind, CellRect oldRect, CellRect newRect) =>
             Math.Max(0, newRect.Area - oldRect.Area) * GuildPlanTuning.CostPerSquareMetre(kind);

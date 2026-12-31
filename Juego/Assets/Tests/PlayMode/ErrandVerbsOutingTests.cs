@@ -303,6 +303,29 @@ public class ErrandVerbsOutingTests
     }
 
     [UnityTest]
+    public IEnumerator DefendOuting_NothingCountsNorStrikesOnceSettled()
+    {
+        yield return BootTemplateOuting("defensa_aprisco", 505);
+
+        int site = SiteIndicesOfKind(Arena.ForestRun, ErrandGoalKind.Defend)[0];
+        int goal = GoalIndexOfKind(Arena.ForestRun.Errand, ErrandGoalKind.Defend);
+        Assert.IsTrue(Arena.CompleteForestSiteForTest(site));
+        yield return null;
+
+        Arena.ReturnFromForestForTest();
+        int done = Arena.ForestRun.Done[goal];
+        foreach (var e in Arena.Enemies)
+            if (e && e.Alive) Assert.IsTrue(e.Passive, $"{e.Name} must stop fighting behind the panel");
+
+        for (int i = 0; i < 4; i++)
+        {
+            Arena.KillAllForestEnemiesForTest();
+            yield return null;
+        }
+        Assert.AreEqual(done, Arena.ForestRun.Done[goal], "a wave cleared after the verdict must not count");
+    }
+
+    [UnityTest]
     public IEnumerator EscortOuting_MerchantCartAndDestinationExistAndArrivalCompletesErrand()
     {
         yield return BootTemplateOuting("escolta_granjas", 606);

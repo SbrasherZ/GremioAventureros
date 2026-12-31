@@ -21,5 +21,13 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual("MVP", top[0].Badge);
             Assert.AreEqual("V1", ViewerTitles.Richest(list)?.Name);
         }
+
+        [Test]
+        public void ThePlayersOwnAdventurerIsNoViewer()
+        {
+            var list = new[] { new Adventurer("Yo", Rank.A) { Copper = 9000, ViewerId = Guild.PlayerViewerId }, new Adventurer("V1", Rank.F) { ViewerId = "u1" } };
+            Assert.AreEqual(("V1", 1), (ViewerTitles.TopByLevel(list)[0].Name, ViewerTitles.TopByLevel(list).Count));
+            Assert.AreEqual("V1", ViewerTitles.Richest(list)?.Name);
+        }
     }
 }

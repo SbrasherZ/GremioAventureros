@@ -6,8 +6,6 @@ using UnityEngine;
 // Measures bind-pose body landmarks once per sex and caches them, then packs UnderwearLook into _Under* shader uniforms.
 public sealed partial class HumanBody
 {
-    public const float UnderwearHeldSupport = 0.7f; // bust support threshold at which Jiggle holds the bust zone
-
     const float CrotchMidlineHalfWidth = 0.05f; // lateral search band between the legs for the crotch vertex (m)
     const float HipMeasureHeight = 0.08f; // height above crotch where HipHalfWidth and HipCentreForward are measured (m)
     const float HipMeasureSlab = 0.03f; // vertical slab half-thickness around HipMeasureHeight (m)

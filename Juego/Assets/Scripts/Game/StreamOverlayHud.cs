@@ -35,15 +35,7 @@ public partial class GuildBootstrap
         var k = Keyboard.current;
         if (k == null || building || showCreator || showClassMenu) return;
         if (k.f6Key.wasPressedThisFrame) showStreamOverlay = !showStreamOverlay;
-        if (k.f8Key.wasPressedThisFrame)
-        {
-            showAdventurerCard = !showAdventurerCard;
-            if (showAdventurerCard)
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-        }
+        if (k.f8Key.wasPressedThisFrame) showAdventurerCard = !showAdventurerCard; // SyncSheetCursor frees the mouse and gives it back
     }
 
     public void TriggerSummoningBeam()
@@ -59,17 +51,22 @@ public partial class GuildBootstrap
         summoningBeamUntil = Time.unscaledTime + 2.4f;
     }
 
+    // Compact Hype / Blessing bar when active or when overlay toggled (F6).
+    bool StreamBoxShown => !(showOuting || showReports || showWall || showTown || showLog) // those lists take its side of the screen
+        && (showStreamOverlay || StreamHype.BlessingActive || StreamPoll.Active || StreamHype.Value > 0);
+
+    // Under the clock, over the list of who needs the player.
+    static Rect StreamBox => new Rect(HudKit.Px(HudMargin + 6f), HudKit.Px(HudMargin + ClockHeight + 8f), HudKit.Px(250f), HudKit.Px(StreamPoll.Active ? 158f : 86f));
+
     void DrawStreamOverlay()
     {
         if (guild == null) return;
         float s = UiTheme.Scale;
 
-        // Compact Hype / Blessing bar when active or when overlay toggled (F6).
-        if (showStreamOverlay || StreamHype.BlessingActive || StreamPoll.Active || StreamHype.Value > 0)
+        if (StreamBoxShown)
         {
-            float pw = Mathf.Round(250f * s);
-            float ph = Mathf.Round((StreamPoll.Active ? 158f : 86f) * s);
-            var rect = new Rect(Mathf.Round(12f * s), Mathf.Round(12f * s), pw, ph);
+            var rect = StreamBox;
+            float pw = rect.width;
             GUILayout.BeginArea(rect, UiTheme.Window);
             GUILayout.Label(
                 StreamHype.BlessingActive

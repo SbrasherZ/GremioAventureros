@@ -4,8 +4,6 @@ namespace AdventurersGuild.Core
 {
     public sealed class DungeonKeyState
     {
-        public const string BossKeyId = "llave_jefe";
-
         public bool HasBossKey { get; private set; }
         public bool LockedChestOpened { get; private set; }
 

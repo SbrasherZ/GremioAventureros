@@ -252,8 +252,9 @@ namespace AdventurersGuild.Core
         public int LetterId;       // 0 = none; id of the request Letter this mission serves
         public int Escrow;         // copper already deducted from guild Copper for adventurers' wages
 
-        // The dungeon behind this contract: the same one for the board that announces it and for whoever goes in.
-        public int DungeonSeed => SaveFormat.StableHash(FormattableString.Invariant($"{Name}/{Rank}/{PostedDay}/{Reward}/{Difficulty:F6}"));
+        // The dungeon behind this contract: the same one for the board that announces it and for whoever goes in. The pay stays out
+        // of it, because a blood moon raises it between one and the other.
+        public int DungeonSeed => SaveFormat.StableHash(FormattableString.Invariant($"{Name}/{Rank}/{PostedDay}/{Difficulty:F6}"));
 
         public int MinParty => MinPartyOverride > 0
             ? Math.Clamp(MinPartyOverride, 1, ErrandBoardTuning.MaxPartySize)

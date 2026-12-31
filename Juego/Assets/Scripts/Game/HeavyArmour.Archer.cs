@@ -40,7 +40,6 @@ public sealed partial class HeavyArmour
     // The Head slot (arquera_cabeza.py): four shapes the player picks, kept in GearItem.Style (family "de cazador").
     public const string ArcherHeadPrefix = "arquera_cabeza_s";
     public const int ArcherHeadShapeCount = 4, ArcherHeadBand = 0, ArcherHeadCap = 1, ArcherHeadHood = 2, ArcherHeadCirclet = 3;
-    public static readonly string[] ArcherHeadNames = { "Vincha de cazador", "Gorro de cazador", "Capucha de cazador", "Diadema de cazador" };
     // The cap's frame (arquera_cabeza.SIT_GORRO, as the mage hat's HatBandFemale from sombrero_mago.SIT): the band plane's middle over
     // the Head joint (x, back, up; m) = the hat's 0.1333 + its drop 0.090 - the cap's drop 0.088, tilted back this many degrees.
     static readonly Vector3 ArcherCapBand = new Vector3(0f, 0.006f, 0.1353f);
@@ -51,12 +50,7 @@ public sealed partial class HeavyArmour
     // Material slot names from arquera_comun.py (ordered longest prefix first when matching).
     public const string ArcherMatLinen2 = "arquera_lino2",
         ArcherMatLinen = "arquera_lino",
-        ArcherMatWool = "arquera_lana",
-        ArcherMatTrim = "arquera_ribete",
-        ArcherMatCord = "arquera_cordon",
-        ArcherMatLeather2 = "arquera_cuero2",
-        ArcherMatLeather = "arquera_cuero",
-        ArcherMatLeaf = "arquera_hoja";
+        ArcherMatWool = "arquera_lana";
 
     public static bool IsArcher(string piece) => !string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherPrefix, StringComparison.Ordinal);
     public static bool IsArcherTop(string piece) => (!string.IsNullOrEmpty(piece) && piece.StartsWith(ArcherTopPrefix, StringComparison.Ordinal)) || IsArcherDress(piece) || IsArcherUncommonTop(piece) || IsArcherRareTop(piece) || IsArcherManUncommonPart(piece, "pecho_s") || IsArcherWomanMontarazPart(piece, "pecho_s");
@@ -174,8 +168,6 @@ public sealed partial class HeavyArmour
     }
 
     static readonly Dictionary<(Material mat, int palIdx), Material> ArcherMaterials = new Dictionary<(Material, int), Material>();
-
-    static Material ArcherMaterial(Material m, int seed) => ArcherMaterial(m, seed, ArcherPaletteIndexOf(seed));
 
     static Material ArcherMaterial(Material m, int seed, int palIdx)
     {

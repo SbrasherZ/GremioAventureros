@@ -90,8 +90,6 @@ public sealed partial class HeavyArmour
 
     public static int MageColourIndexOf(int seed) => ((seed % MageRobeColours.Length) + MageRobeColours.Length) % MageRobeColours.Length;
 
-    public static Color MageRobeColourOf(int seed) => MageRobeColours[MageColourIndexOf(seed)];
-
     static Color MageCapeColour(int robeIdx)
     {
         if (robeIdx == 0) return MageCapeSlateBlue;

@@ -52,8 +52,6 @@ public partial class GuildBootstrap
     Territory territory;
     GameObject square;
     GameObject plazaCampfire, campCampfire, plazaAlchemyTable; // the plaza's go with the square; the camp's with the town
-    public GameObject PlazaCampfire => plazaCampfire; // read-only, for the PlayMode tests
-    public GameObject CampCampfire => campCampfire;
     public GameObject PlazaAlchemyTable => plazaAlchemyTable;
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
     readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> houses = new Dictionary<Home, (GameObject, HomeStage, bool, int)>();
@@ -213,6 +211,15 @@ public partial class GuildBootstrap
         }
     }
 
+    // Only the houses open to walk into have an inside.
+    public bool IsInTownHouse(Vector3 p)
+    {
+        if (openHouses.Count == 0 || !HasTerritory()) return false;
+        foreach (var h in openHouses)
+            if (houses.TryGetValue(h, out var entry) && entry.house && IsBossInsideHouse(h, entry.house.transform, p)) return true;
+        return false;
+    }
+
     bool IsBossInsideHouse(Home h, Transform houseTf, Vector3 bossWorld)
     {
         var plot = territory.PlotByPlanId(h.Plot);
@@ -291,7 +298,7 @@ public partial class GuildBootstrap
             && (new Vector2(ownerNpc.transform.position.x - doorStepWorld.x, ownerNpc.transform.position.z - doorStepWorld.z)).sqrMagnitude <= OwnerAroundDistance * OwnerAroundDistance;
         bool ownerAround = inHome || nearbyVisible;
         bool asleep = inHome && guild.SleepTime(owner);
-        int regard = DoorKnock.Regard(owner);
+        int regard = DoorKnock.Regard(guild, owner);
         bool knockedToday = knockedDay.TryGetValue(doorHome, out int lastDay) && lastDay == guild.Day;
         var answer = DoorKnock.Answer(doorHome, ownerAround, asleep, regard, knockedToday);
         if (answer == KnockAnswer.NoKnock)
@@ -327,7 +334,7 @@ public partial class GuildBootstrap
             state.TargetOpen = true;
             ApplyHouseDoorState(state);
         }
-        DoorKnock.RememberVisit(owner, answer, guild.Day, null);
+        if (!AdventurerMode) DoorKnock.RememberVisit(owner, answer, guild.Day, null);
     }
 
     static string KnockLine(KnockAnswer a) => a switch
@@ -365,7 +372,7 @@ public partial class GuildBootstrap
                     {
                         var npc = System.Array.Find(NpcsThisFrame(), n => n.Data == a);
                         if (npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
-                            && !IsPreparedForOuting(a) && !GoesToBed(npc))
+                            && !IsPreparedForOuting(a) && !SaidYesToTheBoss(npc) && !GoesToBed(npc) && !InAnyParty(npc))
                             StartPlotRequest(npc, plotId);
                     }
                 }
@@ -500,7 +507,7 @@ public partial class GuildBootstrap
                 ClearPlotRequest(req);
                 continue;
             }
-            if (GoesToBed(asker))
+            if (GoesToBed(asker) && !(PlotNoteShown && req == ActivePlotRequest)) // not with its paper in the Boss's hands
             {
                 ClearPlotRequest(req);
                 asker.SendToBed();
@@ -533,7 +540,7 @@ public partial class GuildBootstrap
                 ShowPlotBubble(req);
             }
             if (req.State == CounterRequestState.Processing) continue;
-            req.QueueWait += Time.deltaTime;
+            if (!(PlotNoteShown && req == ActivePlotRequest)) req.QueueWait += Time.deltaTime; // deciding is not waiting
             if (req.QueueWait >= req.PatienceCap)
             {
                 var a = asker.Data;
@@ -558,7 +565,7 @@ public partial class GuildBootstrap
             npcs ??= NpcsThisFrame();
             var npc = System.Array.Find(npcs, n => n.Data == a);
             return npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
-                && !IsPreparedForOuting(a) && !GoesToBed(npc) ? npc : null;
+                && !IsPreparedForOuting(a) && !SaidYesToTheBoss(npc) && !GoesToBed(npc) && !InAnyParty(npc) ? npc : null; // a group called away in the middle of a deal leaves without a word
         }
         if (!(guild.NextTradeAsker(tradeAskCooldownUntil, CurrentGameDays(), a => FreeNpc(a) != null, WishesDue) is TradeOffer offer)) return;
         if (offer.Wish != null) nextWishAt = Time.time + WishEvery;
@@ -594,7 +601,7 @@ public partial class GuildBootstrap
             PutBack();
             return;
         }
-        if (GoesToBed(asker) && !req.Fetching)
+        if (GoesToBed(asker) && !req.Fetching && !showTradeNote)
         {
             counterRequests.Remove(req);
             asker.SendToBed();
@@ -618,6 +625,7 @@ public partial class GuildBootstrap
             ShowBubble(asker, offer.Selling ? "Quiero vender" : "Quiero comprar");
             req.NextBubbleAt = Time.time + RequestBubbleEvery;
         }
+        if (showTradeNote || showShowcaseMenu) return; // deciding is not waiting, nor is looking at the prices from its paper
         req.QueueWait += Time.deltaTime;
         if (req.QueueWait < req.PatienceCap) return;
         Log($"{asker.Data.ShownName} se cansó de esperar en el mostrador", LogTab.Sales, asker.Data);
@@ -690,6 +698,7 @@ public partial class GuildBootstrap
     {
         if (!showTradeNote) return;
         showTradeNote = false;
+        HudKit.Settle(); // a second Q would turn away the group in line, whose paper nobody has opened
         ResetTradeSelection();
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
@@ -749,12 +758,18 @@ public partial class GuildBootstrap
         }
         var resale = guild.ResaleHome(req.PlotId);
         int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
+        if (a.Copper < price)
+        {
+            Log($"A {a.ShownName} ya no le alcanza para la parcela {req.PlotId + 1} ({Currency.Format(price)})", LogTab.Town, a);
+            return; // the note stays: another plot can still be offered
+        }
         if (guild.BuyPlot(a, req.PlotId, rng.Next(), plot.PriceFactor))
         {
             if (resale == null) PickWidestDoor(req.PlotId);
             Log(resale != null
                 ? $"{a.ShownName} compró la casa en reventa de la parcela {req.PlotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}"
                 : $"{a.ShownName} compró la parcela {req.PlotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
+            CardForFinishedHome(resale);
             RefreshTown();
             Save();
         }
@@ -766,7 +781,14 @@ public partial class GuildBootstrap
     {
         if (req == null || req.Party.Count == 0 || req.PlotNoOtherLeft) return;
         var a = req.Party[0].Data;
-        if (guild.PickPlotFor(a, OpenPlotChoices(req.OfferedPlotIds), comfortably: true) is int nextPlotId)
+        int? next = guild.PickPlotFor(a, OpenPlotChoices(req.OfferedPlotIds), comfortably: true);
+        if (next == null && req.OfferedPlotIds.Count > 1) // all seen: round again, for one passed over by mistake
+        {
+            req.OfferedPlotIds.Clear();
+            req.OfferedPlotIds.Add(req.PlotId);
+            next = guild.PickPlotFor(a, OpenPlotChoices(req.OfferedPlotIds), comfortably: true);
+        }
+        if (next is int nextPlotId)
         {
             req.PlotId = nextPlotId;
             req.OfferedPlotIds.Add(nextPlotId);
@@ -793,7 +815,7 @@ public partial class GuildBootstrap
     // Content height per note (party, plot, trade), measured on the last repaint, so each note is as tall as what it holds.
     readonly float[] centredNoteContentHeight = new float[3];
     int centredNoteKind;
-    const int PartyNoteKind = 0, PlotNoteKind = 1, TradeNoteKind = 2;
+    const int TradeNoteKind = 2;
     const float UnmeasuredNoteHeight = 320f; // first frame of a note, before its rows were measured
 
     void DrawPlotNote()
@@ -912,7 +934,8 @@ public partial class GuildBootstrap
     public bool SleepTime(AdventurerNpc npc) => guild.SleepTime(npc.Data) && !calledUp.Contains(npc.Data);
     // A group member stays up until its group leaves (InAnyParty).
     public bool GoesToBed(AdventurerNpc npc) =>
-        SleepTime(npc) && HomeOnTheMap(npc.Data) && !InAnyParty(npc) && AwakeNpcCount() > Guild.MinAwake;
+        HomeOnTheMap(npc.Data) && !InAnyParty(npc)
+        && (guild.KeepsToBed(npc.Data) || SleepTime(npc) && AwakeNpcCount() > Guild.MinAwake);
 
     // States are read on every call: an NPC sent to bed earlier in the frame already counts as asleep.
     int AwakeNpcCount()
@@ -1314,9 +1337,6 @@ public partial class GuildBootstrap
         return new Vector3((float)(TownTuning.PlazaRadius * System.Math.Cos(rad)), 1f, (float)(TownTuning.PlazaRadius * System.Math.Sin(rad)));
     }
 
-    public Vector3 PlazaSpot(System.Random rng) =>
-        PlazaSpot(rng != null ? (float)(rng.NextDouble() * 360.0) : Random.Range(0f, 360f));
-
     // From the hall's door to the street front of the given plot, along the plaza esplanade and TownPlan.RouteToGuild reversed.
     public List<Vector3> RouteToPlotFront(int planPlotId)
     {
@@ -1548,6 +1568,7 @@ public partial class GuildBootstrap
                 continue;
             }
             Log($"Obra terminada: {StageName(h.Stage)} de {h.Owner.ShownName} (parcela {h.Plot + 1}{DistrictSuffix(h.Plot)})", LogTab.Town, h.Owner);
+            if (h.Stage == HomeStage.Cottage) CardForFinishedHome(h); // later stages are improvements
             TellViewer(h.Owner, $"tu obra terminó: {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}");
         }
         guild.BuiltPending.Clear();
@@ -1582,7 +1603,7 @@ public partial class GuildBootstrap
             int foundationFee = guild.WorkerFee(plot.PriceFactor);
             return $"compraste la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}; con !parcela otra vez pagas {DisplayText.HomeStageCost(HomeStage.Foundation, Guild.FoundationWood, Guild.FoundationStone, 0, foundationFee)}";
         }
-        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: tarda un día desde que empezó";
+        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: {(h.Stage < HomeStage.Cottage ? "cada etapa tarda 8 horas" : "tarda un día")} desde que empezó";
         if (!(guild.NextStage(h) is HomeStage next)) return $"tu {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ya es lo mejor que se puede construir";
         double factor = PlotPriceFactor(h.Plot);
         int upgradeCost = guild.UpgradeCostOf(next, factor), fee = guild.WorkerFee(factor), totalCost = upgradeCost + fee;
@@ -1783,8 +1804,10 @@ public partial class GuildBootstrap
         Save();
     }
 
-    void TownKeys(Keyboard keyboard)
+    void PanelKeys(Keyboard keyboard)
     {
+        if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = showTown = false; }
+        if (keyboard.mKey.wasPressedThisFrame && !building) { showWall = !showWall; showReports = showTown = false; }
         if (keyboard.iKey.wasPressedThisFrame) { showTown = !showTown; showReports = showWall = false; }
     }
 
@@ -1813,7 +1836,8 @@ public partial class GuildBootstrap
     {
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
-        int sold = guild.Homes.Count(h => !h.ForSale), plots = territory ? territory.Plots.Count : 0;
+        int sold = guild.Homes.Count(h => h.Owner != null), ours = guild.Homes.Count - sold;
+        int vacant = Mathf.Max(0, (territory ? territory.Plots.Count : 0) - guild.Homes.Count);
         GUILayout.Label(Loc.IsEnglish ? $"Town · {guild.Name}" : $"Poblado · {guild.Name}", UiTheme.WindowTitle, GUILayout.Width(textW));
         if (territory)
             GUILayout.Label(Loc.IsEnglish ? $"Inhabitants: {territory.Inhabitants} · town radius {territory.BoundaryRadius:0} m" : $"Habitantes: {territory.Inhabitants} · límite del pueblo a {territory.BoundaryRadius:0} m", UiTheme.WindowText, GUILayout.Width(textW));
@@ -1833,9 +1857,9 @@ public partial class GuildBootstrap
         }
         GUILayout.Label(
             Loc.IsEnglish
-                ? $"Plots: {sold} sold, {Mathf.Max(0, plots - sold)} vacant · base price {Currency.Format(guild.PlotPrice)} "
+                ? $"Plots: {sold} sold, {ours} the guild's, {vacant} vacant · base price {Currency.Format(guild.PlotPrice)} "
                   + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} tents"
-                : $"Parcelas: {sold} vendidas, {Mathf.Max(0, plots - sold)} libres · precio base {Currency.Format(guild.PlotPrice)} "
+                : $"Parcelas: {sold} vendidas, {ours} del gremio, {vacant} libres · precio base {Currency.Format(guild.PlotPrice)} "
                   + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} carpas",
             UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(
