@@ -15,7 +15,7 @@ public static class ScannedPropsTuning
     public const float TurnHeavyEndDownDeg = 180f;
     // Scanned metal plate shipped with the armours (grey base and normal map), for the iron and brass of the errand zones.
     public const string MetalBase = "Armaduras/texturas/cuero_ligero_metal_hierro_base";
-    public const string MetalNormal = "Armaduras/texturas/cuero_ligero_metal_hierro_nor";
+    public const string MetalNormal = "Armaduras/texturas/acero_nor"; // the leather kit's iron shares it (Editor/ArmourSharedMaps.txt)
     public const float MetalBaseLevel = 0.40f; // average grey of that base: the tint is divided by it, so it keeps its brightness
 }
 
