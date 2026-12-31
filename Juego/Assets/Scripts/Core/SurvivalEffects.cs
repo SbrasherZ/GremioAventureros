@@ -56,10 +56,10 @@ namespace AdventurersGuild.Core
             if (RemainingSeconds <= 0f) Kind = FoodBuffKind.None;
         }
 
-        public void Clear()
+        public void CopyFrom(FoodBuffState other)
         {
-            Kind = FoodBuffKind.None;
-            RemainingSeconds = 0f;
+            Kind = other.Kind;
+            RemainingSeconds = other.RemainingSeconds;
         }
     }
 

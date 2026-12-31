@@ -9,10 +9,8 @@ using State = AdventurerNpc.State;
 public partial class GuildBootstrap
 {
     const float MailboxReach = 2.2f;
-    const float BossTabHeight = 28f;
     const float BossButtonHeight = 28f;
     const float BossSmallButtonWidth = 34f;
-    const float BossCloseButtonWidth = 90f;
     const float BossPanelGap = 10f;
 
     enum BossTab { Adventurers, Guild, Till, Supplies, Town, Mail }
@@ -69,12 +67,13 @@ public partial class GuildBootstrap
         {
             if (keyboard.eKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
                 CloseBossMenu();
+            else if (bossTab == BossTab.Guild && renamingAdventurer == null) OfficeGuildKeys(keyboard);
             return true;
         }
 
         if (!building && keyboard.eKey.wasPressedThisFrame)
         {
-            if (AtBossChair) { OpenBossMenu(); return true; }
+            if (AtBossChair) { OpenBossMenu(); NotifyTutorialBossDeskOpened(); return true; }
             if (AtMailbox) { OpenBossMail(); return true; }
         }
         return false;
@@ -88,7 +87,6 @@ public partial class GuildBootstrap
         inspectedNpc = null;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        NotifyTutorialBossDeskOpened();
     }
 
     void OpenBossMenu(BossTab tab)
@@ -125,30 +123,6 @@ public partial class GuildBootstrap
             wordWrap = false,
             clipping = TextClipping.Clip,
         };
-    }
-
-    void DrawCloseKeyHint()
-    {
-        float s = UiTheme.Scale;
-        float minKeyW = Mathf.Round(22f * s);
-        float gap = Mathf.Round(5f * s);
-        var eContent = new GUIContent("E");
-        Vector2 eSize = UiTheme.KeyCap.CalcSize(eContent);
-        float eW = Mathf.Max(minKeyW, Mathf.Ceil(eSize.x) + 2f);
-        var oContent = new GUIContent(Loc.T("o", "or"));
-        Vector2 oSize = UiTheme.WindowSmall.CalcSize(oContent);
-        var escContent = new GUIContent("Esc");
-        Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
-        float escW = Mathf.Max(minKeyW, Mathf.Ceil(escSize.x) + 2f);
-        float rowH = Mathf.Max(Mathf.Ceil(eSize.y), Mathf.Ceil(escSize.y));
-
-        GUILayout.Label(eContent, UiTheme.KeyCap, GUILayout.Width(eW), GUILayout.Height(rowH));
-        GUILayout.Space(gap);
-        GUILayout.Label(oContent, UiTheme.WindowSmall, GUILayout.Width(Mathf.Ceil(oSize.x) + 2f), GUILayout.Height(rowH));
-        GUILayout.Space(gap);
-        GUILayout.Label(escContent, UiTheme.KeyCap, GUILayout.Width(escW), GUILayout.Height(rowH));
-        GUILayout.Space(gap);
-        GUILayout.Label(Loc.T("cerrar", "close"), UiTheme.WindowSmall, GUILayout.Height(rowH));
     }
 
     const int BossCrestPixels = 96;
@@ -188,6 +162,7 @@ public partial class GuildBootstrap
         if (npc == null) return Loc.T("en el gremio", "in the hall");
         return npc.Current switch
         {
+            State.ToDoor when npc.Leaving => Loc.T("se va", "leaving"),
             State.ToDoor or State.OnMission or State.Returning or State.Escorting => Loc.T("de misión", "on a contract"),
             State.ToHome or State.Home => Loc.T("en casa", "at home"),
             State.Strolling => Loc.T("en el pueblo", "in town"),

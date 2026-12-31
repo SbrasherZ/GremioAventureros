@@ -158,7 +158,7 @@ namespace AdventurersGuild.Core
 
         public void RollDailyLetters(Random rng)
         {
-            if (rng == null || Day < LetterTuning.MinArrivalDay || Story == null)
+            if (rng == null || Day < LetterTuning.MinArrivalDay || Story == null || AdventurerMode) // no Boss to open them
                 return;
             if (PendingRequestCount >= LetterTuning.MaxUnreadRequests)
                 return;
@@ -290,7 +290,7 @@ namespace AdventurersGuild.Core
                 return null;
 
             var letter = FindLetter(id);
-            var mission = CreateCustomErrand(templateId, rank, reward, minParty, itemCount: letter.Count);
+            var mission = CreateCustomErrand(templateId, rank, reward, minParty, itemCount: letter.Count, resourceId: letter.ResourceId);
             if (mission == null)
                 return null;
 
@@ -361,7 +361,7 @@ namespace AdventurersGuild.Core
             if (to.LastNoteDay >= 0 && Day - to.LastNoteDay < LetterTuning.NoteCooldownDays)
             {
                 int wait = LetterTuning.NoteCooldownDays - (Day - to.LastNoteDay);
-                return $"Ya enviaste una nota hace poco; espera {wait} días.";
+                return $"Ya enviaste una nota hace poco; espera {SpanishText.Count(wait, "día", "días")}.";
             }
             if (copperGift < 0)
                 return "El regalo de cobre no puede ser negativo.";
@@ -448,6 +448,9 @@ namespace AdventurersGuild.Core
                 }
                 l.State = LetterState.Expired;
             }
+            // A paper that was at the counter when its letter ran out went back to the board for nobody, with its escrow held.
+            foreach (var m in Board.FindAll(m => m != null && m.Custom && m.LetterId > 0 && FindLetter(m.LetterId)?.State != LetterState.Posted))
+                CancelCustomErrand(m);
         }
 
         internal void DeliverPendingReplies()

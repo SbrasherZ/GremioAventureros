@@ -14,7 +14,7 @@ public sealed partial class CombatFx
     // Tints the Element enum has no entry for, plus the neutral ones skills use.
     public static readonly Color LightTint = new Color(1f, 0.96f, 0.72f), PureTint = new Color(0.62f, 0.82f, 1f),
         PoisonTint = new Color(0.55f, 0.85f, 0.2f), EarthTint = new Color(0.5f, 0.4f, 0.28f), WindTint = new Color(0.86f, 0.95f, 0.92f),
-        WaterTint = new Color(0.25f, 0.55f, 0.95f), SteelTint = new Color(0.82f, 0.86f, 0.92f), HealTint = new Color(0.55f, 1f, 0.5f),
+        SteelTint = new Color(0.82f, 0.86f, 0.92f), HealTint = new Color(0.55f, 1f, 0.5f),
         RageTint = new Color(1f, 0.22f, 0.12f), SmokeTint = new Color(0.42f, 0.42f, 0.45f);
     static readonly Color EmberTint = new Color(1f, 0.8f, 0.3f), FrostTint = new Color(0.86f, 0.95f, 1f), SootTint = new Color(0.1f, 0.05f, 0.14f),
         UmbralSpark = new Color(0.7f, 0.3f, 1f), CrackTint = new Color(0.08f, 0.07f, 0.06f);

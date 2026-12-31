@@ -101,11 +101,37 @@ namespace AdventurersGuild.Core.Tests
             g2.DungeonDanger[Rank.E] = 1.3;
             var rng2 = new Random(7);
             g2.Advance(0, rng2, Name);
-            g2.Advance(Guild.DaySeconds - 1, rng2, Name);
-            var tierEDungeons = g2.Board.FindAll(m => m.IsDungeon && m.Rank == Rank.E);
+            var tierEDungeons = new List<Mission>(); // a few a day are E: look at ten days' worth
+            for (int d = 0; d < 10; d++)
+            {
+                g2.Advance(Guild.DaySeconds - 1, rng2, Name);
+                tierEDungeons.AddRange(g2.LastPosted.FindAll(m => m.IsDungeon && m.Rank == Rank.E));
+            }
             Assert.IsNotEmpty(tierEDungeons);
             foreach (var m in tierEDungeons)
                 Assert.GreaterOrEqual(m.Difficulty, Mission.MinDifficulty * 1.3 - 1e-9);
+        }
+
+        [Test]
+        public void TheHomeOfTheDeadKeepsWhatItHoldsThroughASaveUntilSomebodyBuysIt()
+        {
+            var g = new Guild { PlotPrice = 10000 };
+            var a = new Adventurer("Aldric", Rank.E) { Copper = 25000 };
+            g.Adventurers.Add(a);
+            Assert.IsTrue(g.BuyPlot(a, 2, 77, 1.0));
+            var home = g.HomeOf(a);
+            home.Stage = HomeStage.Cottage;
+            home.Chest[Guild.WoodId] = 9;
+            home.Weapons.Add(WeaponGenerator.Generate(WeaponFamily.Sword, 1, 2, Rarity.Common));
+            g.Bury(a);
+
+            var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            var resale = loaded.Homes.Single();
+            Assert.AreEqual((true, 9, 1), (resale.ForSale, resale.Chest[Guild.WoodId], resale.Weapons.Count));
+            var heir = new Adventurer("Mira", Rank.E) { Copper = 1000000 };
+            loaded.Adventurers.Add(heir);
+            Assert.IsTrue(loaded.BuyResale(heir, resale));
+            Assert.AreEqual((9, 1), (loaded.HomeOf(heir).Chest[Guild.WoodId], loaded.HomeOf(heir).Weapons.Count));
         }
 
         [Test]

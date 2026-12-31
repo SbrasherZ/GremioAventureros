@@ -32,11 +32,6 @@ public partial class GuildBootstrap
     const float InventoryEaseSnapEps = 0.01f;
     const float InventoryDragDegreesPerPixel = 0.4f;
     const float InventoryZoomWheelStep = 0.05f;
-    const float InventoryPreviewButtonHeight = 22f;
-    const float InventoryPreviewButtonGap = 4f;
-    const float InventoryPreviewControlsGap = 4f;
-    const float InventoryPreviewNotePadding = 12f;
-    const float InventoryPreviewBorderWidth = 1f;
 
     const float InventoryKeyLightRange = 10f;
     const float InventoryKeyLightIntensity = 12f;
@@ -135,7 +130,7 @@ public partial class GuildBootstrap
 
     void CreateInventoryPointLight(string name, Vector3 localPos, Color color, float range, float intensity)
     {
-        var light = new GameObject(name).AddComponent<Light>();
+        var light = new GameObject(name, typeof(StageLight)).AddComponent<Light>();
         light.transform.SetParent(inventoryPreviewStage.transform, false);
         light.transform.localPosition = localPos;
         light.type = LightType.Point;
@@ -381,3 +376,6 @@ public partial class GuildBootstrap
             inventoryPreviewFigure.gameObject.SetActive(kind == GuildPetKind.None);
     }
 }
+
+// On the lights of the little stages (inventory, thumbnails, portraits): the hall's lamps grow brighter at night, these do not.
+public class StageLight : MonoBehaviour { }

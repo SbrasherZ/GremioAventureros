@@ -14,8 +14,6 @@ public sealed partial class HumanBody
     bool[] faceKeyIsEye;   // an eye key (scaled by BlinkScale), worked out once with the keys
     float[] faceMoodWeights, faceGestureWeights;
 
-    public int FaceMood => faceMood;
-
     public void SetFaceMood(int mood)
     {
         if (Creature) return; // the goblin model has none of it (HumanBody.Creature)

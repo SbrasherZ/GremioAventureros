@@ -65,14 +65,6 @@ namespace AdventurersGuild.Core
         public static float CopperMultiplier(EliteAffix[] affixes) =>
             1f + (affixes == null ? 0 : affixes.Length) * EliteAffixTuning.CopperBonusPerAffix;
 
-        public static Element ElementalHit(EliteAffix[] affixes)
-        {
-            if (Has(affixes, EliteAffix.Blazing)) return Element.Fire;
-            if (Has(affixes, EliteAffix.Frostbound)) return Element.Ice;
-            if (Has(affixes, EliteAffix.Stormcharged)) return Element.Lightning;
-            return Element.None;
-        }
-
         public static Status? StatusHit(EliteAffix[] affixes)
         {
             if (Has(affixes, EliteAffix.Blazing)) return Status.Burn;

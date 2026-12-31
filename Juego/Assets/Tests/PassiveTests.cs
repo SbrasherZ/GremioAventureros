@@ -761,6 +761,7 @@ namespace AdventurersGuild.Core.Tests
             }
         }
 
+#if UNITY_5_3_OR_NEWER // compares the last bit of a float, which Unity's Mono rounds in its own way
         [Test]
         public void ExtraProjectileAddsOneToProjectileSkillsWithInjectedRandomness()
         {
@@ -796,6 +797,7 @@ namespace AdventurersGuild.Core.Tests
 
             CollectionAssert.AreEqual(new[] { -20f, -20f / 3f, 20f / 3f, 20f }, SkillRules.FanAngles(fan, 1), "extra arrow added to the fan");
         }
+#endif
 
         [Test]
         public void OpenChannelRootsManaPrepAtZeroAndScalesWalkSpeedWithRanks()
@@ -2117,6 +2119,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0.75f, next.DamageFactor, 1e-5f);
         }
 
+#if UNITY_5_3_OR_NEWER
         // ---- Stats panel (C) sync: CombatStatSummary & ArenaBootstrap.FormatStatsSummary ----
 
         [Test]
@@ -2236,6 +2239,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.DoesNotContain("condicional:", knightText);
         }
 
+#endif
         [Test]
         public void PassiveFigureMatchesEveryNumberAndUnitInsideDescribeAcrossAllRanks()
         {
@@ -2304,6 +2308,43 @@ namespace AdventurersGuild.Core.Tests
             var dry = new PassiveCombat(build);
             Assert.AreEqual(slam.Sum(SkillEffectKind.Stun) + 0.5f, slam.Sum(SkillEffectKind.Stun) + dry.StunBonus, 1e-5f);
             Assert.AreEqual(0f, With().StunBonus, 1e-5f);
+        }
+
+        // The skill card and the character's numbers said the same for a plain sword and for the same one at +5, which hits 30% harder.
+        [Test]
+        public void TheCardsCountTheWeaponsOwnStory()
+        {
+            Weapon Sword(int temper)
+            {
+                var w = WeaponGenerator.Generate(WeaponFamily.Sword, 3);
+                w.Passive = null;
+                w.History = new WeaponChronicle { TemperLevel = temper, Kills = 20 };
+                return w;
+            }
+            var plain = Sword(0);
+            plain.History = null;
+            var five = Sword(5);
+            var stats = StatBlock.Reference();
+            var skill = System.Array.Find(SkillCatalog.Warrior, r => r.Id == "breaker");
+            float factor = 1.3f * 1.02f;
+
+            Assert.AreEqual(SkillRules.ExpectedHit(new Loadout(plain), skill, stats) * factor, SkillRules.ExpectedHit(new Loadout(five), skill, stats), 0.01f, "skill card");
+            var before = CombatStatSummary.Compute(stats, new Loadout(plain), new StatSheet(), null, 4f);
+            var after = CombatStatSummary.Compute(stats, new Loadout(five), new StatSheet(), null, 4f);
+            Assert.AreEqual(before.BasicDamage * factor, after.BasicDamage, 0.01f, "basic");
+            Assert.AreEqual(before.HeavyDamage * factor, after.HeavyDamage, 0.01f, "heavy");
+        }
+
+        // "Enfriamiento de habilidades de desplazamiento y arrojadas": the leap behind the target is one (DECISIONES 2026-11-22).
+        [Test]
+        public void LooseHandShortensTheLeapToo()
+        {
+            var build = new PassiveBuild(30);
+            build.SetClass(AdventurerClass.Thief);
+            for (int i = 0; i < 5; i++) build.Raise(PassiveId.LooseHand);
+            var passives = new PassiveCombat(build);
+            Assert.AreEqual(passives.SkillCooldownFactor(System.Array.Find(SkillCatalog.Thief, r => r.Id == "smoke_veil")),
+                passives.SkillCooldownFactor(System.Array.Find(SkillCatalog.Thief, r => r.Id == "advantage_leap")), 1e-4f);
         }
     }
 }

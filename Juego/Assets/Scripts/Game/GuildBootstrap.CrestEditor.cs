@@ -70,8 +70,6 @@ public partial class GuildBootstrap
     public void RandomCrestForTest() => RandomCrest();
     public void CloseCrestEditorForTest(bool keep) => CloseCrestEditor(keep);
     public void FetchChannelPhotoForTest(bool kick, string channel) { crestChannelKick = kick; crestChannel = channel; FetchChannelPhoto(); }
-    public bool CrestPhotoPending => crestPhoto != null;
-    public string CrestImageStatus => crestImageStatus;
     public void PollCrestPhotoForTest() => PollCrestPhoto();
 
     void OpenCrestEditor()
@@ -428,7 +426,7 @@ public partial class GuildBootstrap
         if (UiTheme.FitButton(new Rect(body.xMax - fetchW, y, fetchW, rowH), Loc.T("Usar archivo", "Use file"), canUse ? UiTheme.Button : UiTheme.ButtonOff) && canUse)
             TakePicture(CrestImages.FromPath(crestImagePath));
         y += rowH + 4f * s;
-        UiTheme.FitLabel(new Rect(body.x, y, body.width, 22f * s), Loc.T("Pega la ruta del archivo, o cópialo en la carpeta de escudos y elígelo acá.", "Paste the file path, or drop the image in the crests folder and pick it here."), classSmallStyle);
+        UiTheme.FitLabel(new Rect(body.x, y, body.width, 22f * s), Loc.T("Pega la ruta del archivo, o cópialo en la carpeta de escudos y elígelo aquí.", "Paste the file path, or drop the image in the crests folder and pick it here."), classSmallStyle);
         y += 28f * s;
         if (UiTheme.FitButton(new Rect(body.x, y, 190f * s, rowH), Loc.T("Abrir la carpeta", "Open folder"), UiTheme.Button)) OpenCrestFolder();
         if (UiTheme.FitButton(new Rect(body.x + 190f * s + gap, y, 150f * s, rowH), Loc.T("Actualizar", "Refresh"), UiTheme.Button)) crestDropped = CrestImages.Dropped();

@@ -26,8 +26,6 @@ public sealed class BowString : MonoBehaviour
     bool nocked;
     int pulledAt = -10;
 
-    /// How far the bow is drawn, 0 to 1.
-    public float Drawn => pull;
     public bool ArrowShown => arrow && arrow.gameObject.activeSelf;
     public Vector3 TipWorld(int i) => i == 0 ? upper.TransformPoint(upperTip) : lower.TransformPoint(lowerTip);
     /// Where the two runs of the string meet: in the drawing hand at full draw, between the tips at rest.

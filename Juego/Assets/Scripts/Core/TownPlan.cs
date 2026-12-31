@@ -27,12 +27,6 @@ namespace AdventurersGuild.Core
             return Math.Sqrt(dx * dx + dz * dz);
         }
 
-        public Point2 Normalized()
-        {
-            double len = Length;
-            return len > 1e-12 ? new Point2(X / len, Z / len) : new Point2(1.0, 0.0);
-        }
-
         public static Point2 operator +(Point2 a, Point2 b) => new Point2(a.X + b.X, a.Z + b.Z);
         public static Point2 operator -(Point2 a, Point2 b) => new Point2(a.X - b.X, a.Z - b.Z);
         public static Point2 operator *(Point2 a, double s) => new Point2(a.X * s, a.Z * s);
@@ -233,7 +227,6 @@ namespace AdventurersGuild.Core
 
         public int Id { get; }
         public Point2 Center { get; }
-        public Point2 Centre => Center;
         public double FacingDegrees { get; }
         public double HalfSize { get; }
         public IReadOnlyList<Point2> Corners => corners;
@@ -298,7 +291,6 @@ namespace AdventurersGuild.Core
             for (int b = 0; b < clamped; b++) total += bandPlotCounts[b];
             return total;
         }
-        public IReadOnlyList<TownPlot> PlotsInSaleOrder() => plotsInSaleOrder;
         public TownPlot MapSavedPlot(int savedIndex) =>
             savedIndex >= 0 && savedIndex < plotsInSaleOrder.Count ? plotsInSaleOrder[savedIndex] : null;
 
@@ -498,13 +490,6 @@ namespace AdventurersGuild.Core
                 return false;
 
             return PlotAt(x, z) == null;
-        }
-
-        public bool IsInCamp(double x, double z)
-        {
-            double r = Math.Sqrt(x * x + z * z);
-            double angle = NormalizeAngle(Math.Atan2(z, x) * RadToDeg);
-            return IsInCamp(x, z, r, angle);
         }
 
         public int OpenBands(int ownedOrReservedPlots)

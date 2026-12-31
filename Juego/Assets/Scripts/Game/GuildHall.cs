@@ -106,7 +106,6 @@ public static class GuildHall
     public static Rect[] KeepClear { get; private set; }
 
     static Vector3 hearthSpot, hearthChimneySpot;
-    static float hearthYaw;
     static WallSegment hearthSegment;
     static bool hasHearthSegment;
     // The mission board stays this far (m) from the hearth's centre along its wall, if the hearth is within reach of that wall.
@@ -858,7 +857,6 @@ public static class GuildHall
         {
             hearthSpot = new Vector3(receptionInner.xMax - 1.5f, 0f, receptionInner.yMax);
             hearthChimneySpot = new Vector3(receptionInner.xMax - 1.5f, 0f, reception.Rect.ZMax + 0.62f);
-            hearthYaw = 0f;
             return;
         }
         float mx = (best.XMin + best.XMax) * 0.5f, mz = (best.ZMin + best.ZMax) * 0.5f;
@@ -867,22 +865,18 @@ public static class GuildHall
             case WallSide.North:
                 hearthSpot = new Vector3(mx, 0f, best.ZMin - HalfThick);
                 hearthChimneySpot = new Vector3(mx, 0f, best.ZMin + 0.62f);
-                hearthYaw = 0f;
                 break;
             case WallSide.South:
                 hearthSpot = new Vector3(mx, 0f, best.ZMin + HalfThick);
                 hearthChimneySpot = new Vector3(mx, 0f, best.ZMin - 0.62f);
-                hearthYaw = 180f;
                 break;
             case WallSide.East:
                 hearthSpot = new Vector3(best.XMin - HalfThick, 0f, mz);
                 hearthChimneySpot = new Vector3(best.XMin + 0.62f, 0f, mz);
-                hearthYaw = 90f;
                 break;
             default:
                 hearthSpot = new Vector3(best.XMin + HalfThick, 0f, mz);
                 hearthChimneySpot = new Vector3(best.XMin - 0.62f, 0f, mz);
-                hearthYaw = -90f;
                 break;
         }
     }
@@ -1742,21 +1736,6 @@ public static class GuildHall
             parts = next;
         }
         return parts;
-    }
-
-    const float BannerDoorClearance = 1.2f; // from the middle of a door: half the door, its frame and half a banner
-
-    // A banner on Reception's north wall, moved aside if it would hang over a doorway.
-    static float ClearOfNorthDoors(float x)
-    {
-        int wall = CurrentPlan.Reception.Rect.ZMax;
-        foreach (var d in CurrentPlan.Doors)
-        {
-            if (!d.Edge.IsHorizontal || d.Edge.ZMin != wall) continue;
-            float dx = x - DoorCenter(d, 0f).x;
-            if (Mathf.Abs(dx) < BannerDoorClearance) x += (dx < 0f ? -1f : 1f) * (BannerDoorClearance - Mathf.Abs(dx));
-        }
-        return x;
     }
 
     static void Attach(GameObject child, GameObject root) => child.transform.SetParent(root.transform, false);

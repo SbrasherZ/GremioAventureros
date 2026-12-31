@@ -15,21 +15,13 @@ public partial class GuildBootstrap
     const float WindowSpotClearRadius = 0.45f;
     const float CounterSpotSearchStep = 0.25f;
     const float CounterTeleportThreshold = 0.25f;
-    const float CounterBarMaxWidth = 960f;
-    const float CounterBarBottomMargin = 14f;
-    const float CounterBarColumnGap = 14f;
-    const float CounterQueueWidth = 220f;
-    const float CounterActionsWidth = 170f;
-    const float CounterProcessingBarHeight = 8f;
     const int CounterQueuePreviewLimit = 5;
     const float RequestBubbleSeconds = 10f;
     // Layout of the request notes (party, plot, trade): column widths at scale 1 and the colour thresholds of the odds.
     // The thresholds only pick a colour; they are not rules.
-    const float RequestFactLabelWidth = 150f, RequestMemberRankWidth = 108f, RequestMemberHungerWidth = 96f;
-    const float RequestWindowWidth = 96f, RequestProgressWidth = 96f;
     const float TradeEachWidth = 96f, TradeCrownWidth = 150f, TradeStoredWidth = 84f;
     const float TradeQtyButtonWidth = 26f, TradeQtyCellWidth = 54f, TradeQtyRowHeight = 26f;
-    const int RiskGoodSuccessPercent = 70, RiskPoorSuccessPercent = 40, RiskHighHarmPercent = 10;
+    const int RiskGoodSuccessPercent = 70, RiskPoorSuccessPercent = 40;
 
     Adventurer tradeSelectionAdventurer;
     readonly Dictionary<string, int> tradeSelectedUnits = new Dictionary<string, int>(System.StringComparer.Ordinal);
@@ -64,8 +56,6 @@ public partial class GuildBootstrap
         }
     }
 
-    readonly List<CounterRequest> processingRequestsScratch = new List<CounterRequest>();
-
     enum CounterTransition { None, Entering, Exiting }
 
     bool counterMode;
@@ -74,9 +64,6 @@ public partial class GuildBootstrap
     Vector3 counterStartPos, counterTargetPos, counterReturnPos, prevCounterControlledPos;
     float counterStartYaw, counterTargetYaw, counterReturnYaw;
     float counterStartPitch, counterTargetPitch, counterReturnPitch;
-
-    GUIStyle counterHeadingStyle, counterSubStyle;
-    int counterStylesVersion = -1;
 
     public bool InCounterMode => CounterModeActive;
 
@@ -367,17 +354,21 @@ public partial class GuildBootstrap
 
             var missionReq = BossMissionRequest;
             var plotReq = ActivePlotRequest;
+            if (HudKit.Settling) return true; // the next paper is not read yet
             if (missionReq != null)
             {
+                var read = missionReq;
                 if (keyboard.eKey.wasPressedThisFrame) { if (CanApproveRequest(missionReq)) Approve(missionReq, true); }
                 else if (keyboard.rKey.wasPressedThisFrame && CanWaitForOneMore(missionReq)) WaitForOneMore(missionReq);
                 else if (keyboard.qKey.wasPressedThisFrame) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
+                if (BossMissionRequest != read) HudKit.Settle(); // a second press does not answer the next group
             }
             else if (plotReq != null)
             {
                 if (keyboard.eKey.wasPressedThisFrame) SellAskedPlot(plotReq);
                 else if (keyboard.rKey.wasPressedThisFrame && !plotReq.PlotNoOtherLeft) AskAnotherPlot(plotReq);
                 else if (keyboard.qKey.wasPressedThisFrame) CancelPlotRequest(plotReq);
+                if (ActivePlotRequest != plotReq) HudKit.Settle();
             }
             return true;
         }
@@ -389,37 +380,6 @@ public partial class GuildBootstrap
             return true;
         }
         return false;
-    }
-
-    void EnsureCounterStyles()
-    {
-        if (counterHeadingStyle != null && counterStylesVersion == UiTheme.Version) return;
-        counterStylesVersion = UiTheme.Version;
-        Color ink = UiTheme.NoteTextColor;
-        Color mutedInk = Color.Lerp(ink, UiTheme.NoteBgColor, 0.35f);
-
-        counterHeadingStyle = new GUIStyle(UiTheme.NoteText)
-        {
-            fontStyle = FontStyle.Bold,
-        };
-        counterSubStyle = new GUIStyle(UiTheme.NoteText)
-        {
-            fontSize = UiTheme.SmallFontSize,
-        };
-        counterSubStyle.normal.textColor = counterSubStyle.hover.textColor =
-            counterSubStyle.active.textColor = counterSubStyle.focused.textColor = mutedInk;
-    }
-
-    void CollectProcessingRequests(List<CounterRequest> results)
-    {
-        results.Clear();
-        for (int i = 0; i < counterRequests.Count; i++)
-        {
-            var r = counterRequests[i];
-            if (IsMissionRequest(r) && r.State == CounterRequestState.Processing && r.Party.Count > 0)
-                results.Add(r);
-        }
-        results.Sort((a, b) => a.WindowIndex.CompareTo(b.WindowIndex));
     }
 
     // The piece asked for and what the asker wears there now.

@@ -9,7 +9,7 @@ public sealed class AltarPanel : GuildPanel
 {
     public AltarPanel(GuildBootstrap hall) : base(hall) { }
 
-    const float AltarReach = 2.6f;
+    internal const float AltarReach = 2.6f;
     float gachaRevealTimer;
     GameObject gachaPillar;
     GameObject gachaOrb;
@@ -91,7 +91,7 @@ public sealed class AltarPanel : GuildPanel
         }
 
         if (k == null || CraftingMinigameHud.IsOpen) return;
-        if (k.eKey.wasPressedThisFrame && hall.CanOpenPanel && NearestPurificationAltar()) hall.OpenPanel(GuildBootstrap.Panel.Altar);
+        if (k.eKey.wasPressedThisFrame && hall.CanOpenPanel && hall.LookedAtPiece(FurnitureType.PurificationAltar)) hall.OpenPanel(GuildBootstrap.Panel.Altar);
     }
 
     void TriggerGachaBeam(Transform altar, Rarity rarity)
@@ -152,11 +152,9 @@ public sealed class AltarPanel : GuildPanel
         HudKit.Card(strip);
         HudKit.Well(new Rect(strip.x + P(4f), strip.y + P(3f), P(38f), P(38f)), GearIcons.OfResource(CoreRules.PurifierSealId));
         HudKit.Fit(new Rect(strip.x + P(54f), strip.y, P(420f), strip.height), Loc.T($"Sellos purificadores: {seals}. Cada núcleo gasta uno.", $"Purifier seals: {seals}. Each core takes one."), 15f, HudKit.White);
-        bool pays = guild.Copper >= CoreRules.PurifierSealPrice;
-        if (HudKit.Button(new Rect(strip.xMax - P(230f), strip.y + P(6f), P(218f), P(33f)), Loc.T($"Comprar sello · {Currency.Format(CoreRules.PurifierSealPrice)}", $"Buy a seal · {Currency.Format(CoreRules.PurifierSealPrice)}"), HudKit.Look.Blue, pays))
+        bool room = guild.PlayerGear.RoomFor(CoreRules.PurifierSealId) > 0, pays = guild.Copper >= CoreRules.PurifierSealPrice;
+        if (HudKit.Button(new Rect(strip.xMax - P(230f), strip.y + P(6f), P(218f), P(33f)), !room ? GuildBootstrap.BagFullLine : Loc.T($"Comprar sello · {Currency.Format(CoreRules.PurifierSealPrice)}", $"Buy a seal · {Currency.Format(CoreRules.PurifierSealPrice)}"), HudKit.Look.Blue, room && pays) && guild.PayIntoPack(CoreRules.PurifierSealPrice, CoreRules.PurifierSealId) > 0)
         {
-            guild.Copper -= CoreRules.PurifierSealPrice;
-            guild.PlayerGear.AddResource(CoreRules.PurifierSealId, 1);
             HudKit.Toast(Loc.T("+1 sello purificador", "+1 purifier seal"));
             GuildSfx.PlayCoinClink();
             Save();
@@ -174,7 +172,7 @@ public sealed class AltarPanel : GuildPanel
             {
                 Id = id, Icon = GearIcons.OfResource(id), Name = name, Rarity = WeaponModel.RarityColor[(int)rarity], Kind = DisplayText.Of(rarity), Foot = $"×{cores}",
                 Corner = shards > 0 ? Loc.T($"{shards} de {CoreRules.ShardsPerCore} fragmentos", $"{shards} of {CoreRules.ShardsPerCore} shards") : null, CornerColor = HudKit.Pale,
-                Text = Loc.T("Al purificarlo sale un arma sin tasar y algunas monedas, a veces un material.", "Purifying it gives an unappraised weapon and some coins, sometimes a material."),
+                Text = Loc.T("Al purificarlo sale un arma sin tasar, algunas monedas y algo de mineral o lingotes.", "Purifying it gives an unappraised weapon, some coins and some ore or ingots."),
             };
             g.Needs.Add(new GuildBootstrap.Part { Icon = g.Icon, Name = name, Have = cores, Units = 1 });
             g.Needs.Add(new GuildBootstrap.Part { Icon = GearIcons.OfResource(CoreRules.PurifierSealId), Name = Loc.T("Sello purificador", "Purifier seal"), Have = seals, Units = 1 });
@@ -195,9 +193,7 @@ public sealed class AltarPanel : GuildPanel
     void Fuse(CoreTier tier, Texture icon)
     {
         if (!ConsumeOwnedShards(tier, CoreRules.ShardsPerCore)) return;
-        string cid = CoreRules.IdForTier(tier);
-        if (guild.PlayerGear.AddResource(cid, 1) == 0)
-            guild.Stock[cid] = guild.Stock.TryGetValue(cid, out int cur) ? cur + 1 : 1;
+        guild.PackOrStock(CoreRules.IdForTier(tier), 1);
         HudKit.Reveal(HudKit.Scene.Magic, GearIcons.OfResource(CoreRules.ShardIdForTier(tier)), icon, CoreRules.DisplayName(tier, Loc.IsEnglish), Loc.T($"Uniste {CoreRules.ShardsPerCore} fragmentos", $"You fused {CoreRules.ShardsPerCore} shards"), WeaponModel.RarityColor[(int)tier]);
         GuildSfx.PlayGachaChime(Rarity.Common);
         Save();
@@ -210,7 +206,7 @@ public sealed class AltarPanel : GuildPanel
         var res = CoreRules.Purify(tier, rng, rng.Next(), guild.HasLicense(GuildLicense.MasterAltar) ? GuildLicenseCatalog.AltarCopperFactor : 1);
         if (res.Weapon != null) guild.Storage.Add(res.Weapon);
         guild.Copper += res.BonusCopper;
-        if (!string.IsNullOrEmpty(res.MaterialId)) guild.PlayerGear.AddResource(res.MaterialId, res.MaterialUnits);
+        guild.PackOrStock(res.MaterialId, res.MaterialUnits);
         TriggerGachaBeam(NearestPurificationAltar(), res.Rarity);
         string extra = string.IsNullOrEmpty(res.MaterialId) ? "" : $" · +{res.MaterialUnits} {ResourceText.Name(guild, res.MaterialId, plural: res.MaterialUnits != 1)}";
         HudKit.Reveal(HudKit.Scene.Magic, icon, res.Weapon != null ? GearIcons.OfWeapon(res.Weapon) : GearIcons.OfResource(res.MaterialId), res.Weapon != null ? DisplayText.WeaponName(res.Weapon) : res.DisplayTitle,
@@ -232,7 +228,7 @@ public sealed class AltarPanel : GuildPanel
             goods.Add(g.Can(Loc.T("Mirar con la lupa", "Look through the lens"), () =>
                 CraftingMinigameHud.Open(new AppraiserLensSession(level, rng.Next()), $"{DisplayText.Of(MainJob.Appraiser)} · {DisplayText.WeaponName(weapon)}", done =>
                 {
-                    if (!guild.AppraiseByHand(weapon, done.NormalizedScore, crystals, rng)) return;
+                    if (!guild.AppraiseByHand(weapon, done.NormalizedScore, crystals, rng)) { HudKit.Toast(Loc.T("Esa arma ya está tasada", "That weapon is already appraised"), good: false); return; }
                     HudKit.Reveal(HudKit.Scene.Magic, null, GearIcons.OfWeapon(weapon), $"≈{Currency.Format(weapon.AppraisedValue.Value)}", DisplayText.WeaponName(weapon), WeaponModel.RarityColor[(int)weapon.Rarity], CraftingMinigameHud.StarsOf(done.Quality));
                     GuildSfx.PlayGachaChime(weapon.Rarity);
                     hall.TellTradeLevel(MainJob.Appraiser, level);
