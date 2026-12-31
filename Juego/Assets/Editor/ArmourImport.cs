@@ -11,12 +11,13 @@ sealed class ArmourImport : AssetPostprocessor
 {
     const string ArmadurasRoot = "Assets/Resources/Armaduras/";
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
+    const string SharedMapsPath = "Assets/Editor/ArmourSharedMaps.txt"; // names that use another name's map: the same picture, stored once
     const string LeatherSets = "cuero_", BrawlerSets = "luchador_", KnightSets = "placas_", WarriorSets = "guerrero_", MageSets = "maga_comun_", WitchSets = "bruja_", ArcherSets = "arquera_", BanditSets = "bandido_", PilgrimSets = "peregrino_", CustodySets = "custodia_";
     const string TwoSidedShaderPath = "Assets/Resources/Armaduras/TelaDosCaras.shader";
     const string PrintShaderPath = "Assets/Resources/Armaduras/TelaEstampada.shader"; // two-sided cloth with a thread print
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 39; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 40; // bump when the settings below change so armour assets reimport
     static readonly System.Text.RegularExpressions.Regex Compressed = new System.Text.RegularExpressions.Regex("bota|guante|brazal|greba|rodillera|codera|hombrera|casco|yelmo|capucha|placas");
     const float BlendShapePosEpsilonSq = 1e-8f; // 0.1 mm: vertices moving less than this are pruned for sparse storage
     const int ArmourBaseNorMaxSize = 2048; // keeps 2K crispness on Alto; Medio/Bajo scale down via globalTextureMipmapLimit
@@ -660,9 +661,9 @@ sealed class ArmourImport : AssetPostprocessor
         }
         material.shader = shader;
 
-        string basePath = $"{TexturasRoot}{spec.BaseKey}_base.png";
-        string msPath = $"{TexturasRoot}{spec.MsKey}_ms.png";
-        string norPath = $"{TexturasRoot}{spec.NorKey}_nor.png";
+        string basePath = MapPath(spec.BaseKey + "_base");
+        string msPath = MapPath(spec.MsKey + "_ms");
+        string norPath = MapPath(spec.NorKey + "_nor");
 
         context.DependsOnSourceAsset(basePath);
         context.DependsOnSourceAsset(msPath);
@@ -730,6 +731,31 @@ sealed class ArmourImport : AssetPostprocessor
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             material.SetShaderPassEnabled("ShadowCaster", false);
         }
+    }
+
+    System.Collections.Generic.Dictionary<string, string> sharedMaps; // map name -> the file that holds it; one importer per asset, so never stale
+
+    // The material's own file when it has one, else the one it shares.
+    string MapPath(string map)
+    {
+        string own = $"{TexturasRoot}{map}.png";
+        context.DependsOnSourceAsset(own); // also when it is missing: adding it later reimports the model
+        if (File.Exists(own)) return own;
+        sharedMaps ??= ReadSharedMaps();
+        return sharedMaps.TryGetValue(map, out string kept) ? $"{TexturasRoot}{kept}.png" : own;
+    }
+
+    static System.Collections.Generic.Dictionary<string, string> ReadSharedMaps()
+    {
+        var shared = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string line in File.ReadAllLines(SharedMapsPath))
+        {
+            int colon = line.IndexOf(':');
+            if (colon < 0 || line[0] == '#') continue;
+            foreach (string name in line.Substring(colon + 1).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                shared[name] = line.Substring(0, colon);
+        }
+        return shared;
     }
 
     static bool TryMatchSpec(string materialName, out MaterialSpec matched, string modelPath = null)

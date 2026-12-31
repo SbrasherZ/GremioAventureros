@@ -208,6 +208,9 @@ public static class Greenery
         ready = roles.ContainsKey(GreeneryRole.Conifer) && roles.ContainsKey(GreeneryRole.Broadleaf) && roles.ContainsKey(GreeneryRole.Grass);
     }
 
+    // The second fir and the second pine have the first one's bark: one picture for both.
+    static string BarkOf(string name) => name switch { "abeto_b" => "abeto_a", "pino_b" => "pino_a", _ => name };
+
     static GreeneryKind LoadKind(string name, GreeneryRole role, GreeneryClass cls, Material template, Shader shader)
     {
         string path = $"{GreeneryTuning.Folder}/{name}/{name}";
@@ -267,8 +270,10 @@ public static class Greenery
 
         if (kind.Wood[0])
         {
-            var bark = Resources.Load<Texture2D>($"{path}_corteza_base");
-            var barkNormal = Resources.Load<Texture2D>($"{path}_corteza_nor");
+            string trunk = BarkOf(name);
+            string barkPath = $"{GreeneryTuning.Folder}/{trunk}/{trunk}";
+            var bark = Resources.Load<Texture2D>($"{barkPath}_corteza_base");
+            var barkNormal = Resources.Load<Texture2D>($"{barkPath}_corteza_nor");
             var m = kind.WoodMat = Make("_madera");
             if (bark) m.SetTexture("_BaseMap", bark);
             if (barkNormal) m.SetTexture("_BumpMap", barkNormal);
