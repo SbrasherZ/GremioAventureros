@@ -454,14 +454,14 @@ public partial class GuildBootstrap
         npc.Data.LookSeed = seed;
         npc.Data.Gender = npc.Data.Gender == Gender.Male ? Gender.Female : Gender.Male; // the author: one and one, so both are seen
         npc.Restyle();
-        Save();
+        SaveSoon();
         Reply(name, $"{npc.Data.ShownName} cambió de aspecto; usa !estilo otra vez si no te gusta");
     }
 
     void ToggleArmourAtHome(string name, AdventurerNpc npc)
     {
         npc.Data.ArmourAtHome = !npc.Data.ShowsArmourAtHome;
-        Save();
+        SaveSoon();
         Reply(name, npc.Data.ShowsArmourAtHome ? $"{npc.Data.ShownName} lleva su armadura también en el gremio"
             : $"{npc.Data.ShownName} viste de civil en el gremio; la armadura, solo al salir de misión");
     }
@@ -548,7 +548,7 @@ public partial class GuildBootstrap
             Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}", actor: adventurer);
             string next = adventurer.ClassPending ? "Vas al Cristal de vocación a verificar tu clase; después usa" : "Usa";
             Reply(asked, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. {next} !mision o !grupo; !estilo cambia tu aspecto y !bolsa muestra tu dinero{note}");
-            Save();
+            SaveSoon();
         }
     }
 

@@ -179,7 +179,7 @@ public partial class GuildBootstrap
             if (guild.BuiltPending.Count > 0)
             {
                 LogBuilt();
-                Save();
+                SaveSoon();
             }
         }
         if (guild.BloodMoonToday)
