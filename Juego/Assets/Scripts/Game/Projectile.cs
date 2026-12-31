@@ -85,8 +85,15 @@ public sealed class Projectile : MonoBehaviour
         p.gravity = Gravity;
     }
 
-    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, bool dagger = false, Element element = Element.None, Color? tint = null)
+    // One model of each kind per scene, switched off; every shot is a copy that shares its meshes. A model owns them (OwnedMeshes)
+    // and a copy owns none, so a shot that ends frees nothing the next one needs.
+    static readonly System.Collections.Generic.Dictionary<(bool arrow, bool dagger, Element element, Color? tint), GameObject> Models =
+        new System.Collections.Generic.Dictionary<(bool, bool, Element, Color?), GameObject>();
+
+    static GameObject Model(bool arrow, bool dagger, Element element, Color? tint)
     {
+        var key = arrow || dagger ? (arrow, dagger, Element.None, (Color?)null) : (arrow, dagger, element, tint); // only a spell's ball takes a colour
+        if (Models.TryGetValue(key, out var made) && made) return made;
         var k = new FurnitureKit(0, null);
         if (dagger)
         {
@@ -101,7 +108,17 @@ public sealed class Projectile : MonoBehaviour
             for (int i = 0; i < 2; i++) k.Box(Furniture.Plain(new Color(0.85f, 0.85f, 0.8f)), new Vector3(0, 0, -0.3f), i == 0 ? new Vector3(0.002f, 0.035f, 0.08f) : new Vector3(0.035f, 0.002f, 0.08f));
         }
         else k.Ball(Furniture.Glow(element == Element.None && tint.HasValue ? tint.Value : CombatFx.SpellColor(element), 4), Vector3.zero, CombatFx.ShotCore(element));
-        var go = k.Build(dagger ? "Daga" : arrow ? "Flecha" : "Proyectil");
+        made = k.Build(dagger ? "Daga" : arrow ? "Flecha" : "Proyectil");
+        made.SetActive(false);
+        return Models[key] = made;
+    }
+
+    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, bool dagger = false, Element element = Element.None, Color? tint = null)
+    {
+        var model = Model(arrow, dagger, element, tint);
+        var go = Instantiate(model);
+        go.name = model.name;
+        go.SetActive(true);
         var p = go.AddComponent<Projectile>();
         p.arena = arena;
         p.velocity = velocity;
