@@ -11,8 +11,6 @@ namespace AdventurersGuild.Core
         public int ForgedDay;
         public int TemperLevel; // 0..5
         public Element EnchantmentElement = Element.None;
-
-        public WeaponChronicle Clone() => (WeaponChronicle)MemberwiseClone();
     }
 
     public static class WeaponHistoryRules

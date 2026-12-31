@@ -192,7 +192,6 @@ public partial class AdventurerFigure : MonoBehaviour
     }
     public void SetSitStyle(string style) => clips?.SetSitStyle(style);
     public void Stand(bool fast) => clips?.Stand(fast);
-    public void SetGait(string walk, string runStyle, string arms) => clips?.SetGait(walk, runStyle, arms);
     // A dash or dodge the game is moving this figure through: worldDir its travel, duration its length in seconds.
     public void Dash(Vector3 worldDir, float duration) => clips?.Dash(dashKind, FigureClips.DirectionOf(worldDir, Facing), duration);
     // The caster's combat stance, and a skill's gesture (windup seconds, the effect lands at its end; after: follow-through and settle).

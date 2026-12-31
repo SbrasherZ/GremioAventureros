@@ -36,8 +36,6 @@ public sealed class FigureClips
     // Forward/diagonal/sideways plays forward with the hips turned toward travel (up to MaxForwardStrideYaw); backward plays
     // the same pace clips in reverse with the hips turned toward -travel (up to MaxBackStrideYaw). Upper body counter-rotates.
     public const float MinMoveSpeed = 0.2f;        // m/s on the floor
-    public const float ForwardOnly = 0.7f;         // dot of move direction and facing (kept for tests/compat)
-    public const float ForwardKeep = 0.5f;         // kept for tests/compat
     public const float MaxForwardStrideYaw = 55f;  // deg: max anatomical lower-body yaw toward travel without twisting shoulders
     public const float MaxBackStrideYaw = 48f;     // deg: max lower-body yaw toward -travel in the backward hemisphere
     public const float BackwardEnterAngle = 100f;  // deg from facing to switch into reversed backward stride
@@ -146,7 +144,6 @@ public sealed class FigureClips
     readonly AnimationClip[] stepClips = new AnimationClip[3];
     readonly AnimationClipPlayable[] stepPlayables = new AnimationClipPlayable[3];
     readonly float[] stepSpeeds = new float[3]; // m/s each take covers at rate 1
-    readonly float[] stepWeights = { 1f, 0f, 0f };
     float stepShare; // the share of the locomotion that steps back or sideways
     readonly AnimationMixerPlayable topMixer;   // 0 idle/sitting, 1 locomotion, 2 dash, 3 fall, 4 getting up, 5 an action's own legs
     readonly AnimationLayerMixerPlayable layerMixer; // 0 the body; masked over it: 1 the arms overlay, 2 the fighting stance, 3 a cast, 4 an action
@@ -209,7 +206,6 @@ public sealed class FigureClips
     bool Standing => State == ClipState.IdleIn || State == ClipState.IdleLoop || State == ClipState.IdleOut;
     public string WalkClipName => walkClip != null ? walkClip.name : null;
     public string RunClipName => runClip != null ? runClip.name : null;
-    public string TrotClipName => trotClip != null ? trotClip.name : null;
     public float RunShare => 1f - paceWeights[0]; // the share of the locomotion off the walk take (trot and run)
     public float LocoPhase => locoPhase;
     public float PaceShare(Gait pace) => paceWeights[(int)pace];
@@ -218,7 +214,6 @@ public sealed class FigureClips
 
     // What the menu offers: Normal (no clip, the procedural idle) first, then the clip stances.
     public static string[] StancesFor(bool female) => IdleStances.StancesFor(female);
-    public string SitStyle => sitStyle;
 
     public FigureClips(HumanBody human)
     {
@@ -268,8 +263,6 @@ public sealed class FigureClips
             stepPlayables[i].SetApplyFootIK(true);
         }
     }
-
-    bool HasSteps => stepClips[0] != null && stepClips[1] != null && stepClips[2] != null;
 
     public void SetStance(string name)
     {
@@ -644,7 +637,6 @@ public sealed class FigureClips
     string restStance;
     float stillDelay = StillDelay;
     AnimationClipPlayable castPlayable;
-    AnimationClip castClip;
     CastTake castTake;
     float castTime, castWindup, castAfter, castWeight;
 
@@ -768,7 +760,6 @@ public sealed class FigureClips
         EnsureGraphActive();
         HoldCastBase();
         ClearCast();
-        castClip = clip;
         castTake = take;
         castTime = 0f;
         castWindup = windup;
@@ -822,7 +813,6 @@ public sealed class FigureClips
         graph.Disconnect(layerMixer, 3);
         castPlayable.Destroy();
         castPlayable = default;
-        castClip = null;
         castWeight = 0f;
     }
 
@@ -882,7 +872,6 @@ public sealed class FigureClips
     bool actOn;
 
     public bool Acting => actOn && actPlayable.IsValid();
-    public ActionTake Action => actTake;
     public static string ActionClipName(ActionTake take) => ActionMarks[(int)take].take;
     // Seconds from an action's start to its contact, and from there to its end, at the speed it was captured.
     public static (float windup, float after) ActionLength(ActionTake take)

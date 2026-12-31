@@ -138,8 +138,6 @@ public sealed class GameAudio : MonoBehaviour
 
     // ---------- Clips ----------
 
-    public static bool Has(string key) => Takes(key).Length > 0;
-
     static AudioClip[] Takes(string key)
     {
         if (key == null) return System.Array.Empty<AudioClip>();

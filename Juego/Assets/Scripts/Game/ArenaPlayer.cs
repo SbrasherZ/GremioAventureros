@@ -212,7 +212,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     bool arrowSpent, overdraw; // a draw's arrow loosed (let the right button go to nock the next); the left held on a full draw
     bool inPlayerBlow, killedInBlow; // defers Desvanecer until after EndStealth on the killing blow
     readonly ViewBob viewBob = new ViewBob();
-    float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove, counterUntil = -1, bashReadyAt;
+    float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, counterUntil = -1, bashReadyAt;
     int guardSeen; // "guard" moves already shown for the guard held now
     float yaw, pitch;
     float standUpDuration = StandUpTime;

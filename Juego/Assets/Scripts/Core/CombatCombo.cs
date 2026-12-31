@@ -127,21 +127,5 @@ namespace AdventurersGuild.Core
             Score = Math.Max(0f, Score * (1f - CombatComboTuning.HeavyHitPenaltyShare));
             TimeLeft = Score > 0f ? CombatComboTuning.DecaySeconds * 0.5f : 0f;
         }
-
-        public void Clear()
-        {
-            Count = 0;
-            Score = 0f;
-            TimeLeft = 0f;
-        }
-
-        public void ClearSession()
-        {
-            Clear();
-            BestCombo = 0;
-            BestRank = StyleRank.None;
-            ReactionsTriggered = 0;
-            ParriesLanded = 0;
-        }
     }
 }

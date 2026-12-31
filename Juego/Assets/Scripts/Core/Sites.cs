@@ -779,57 +779,6 @@ namespace AdventurersGuild.Core
         public static ClearingSiteKind PickClearingSite(int seed, ClearingSiteKind? overrideKind = null) =>
             overrideKind ?? (ClearingSiteKind)(MixHash(seed, SiteTuning.ClearingPickSalt) % SiteTuning.ClearingSiteCount);
 
-        public static string SiteSlug(FarmSiteKind kind)
-        {
-            switch (kind)
-            {
-                case FarmSiteKind.Smallholding: return "smallholding";
-                case FarmSiteKind.ManorFarm: return "manor_farm";
-                case FarmSiteKind.Mill: return "mill";
-                case FarmSiteKind.Hamlet: return "hamlet";
-                case FarmSiteKind.BurntFarm: return "burnt_farm";
-                default: return kind.ToString().ToLowerInvariant();
-            }
-        }
-
-        public static string RuinsSlug(RuinsSiteKind kind)
-        {
-            switch (kind)
-            {
-                case RuinsSiteKind.BrokenWalls: return "broken_walls";
-                case RuinsSiteKind.Watchtower: return "watchtower";
-                case RuinsSiteKind.StoneCircle: return "stone_circle";
-                default: return kind.ToString().ToLowerInvariant();
-            }
-        }
-
-        public static string LairSlug(LairSiteKind kind)
-        {
-            switch (kind)
-            {
-                case LairSiteKind.StoneFort: return "stone_fort";
-                case LairSiteKind.BanditCamp: return "bandit_camp";
-                case LairSiteKind.GoblinCamp: return "goblin_camp";
-                case LairSiteKind.BeastDen: return "beast_den";
-                case LairSiteKind.OldCrypt: return "old_crypt";
-                default: return kind.ToString().ToLowerInvariant();
-            }
-        }
-
-        public static string ClearingSlug(ClearingSiteKind kind)
-        {
-            switch (kind)
-            {
-                case ClearingSiteKind.HunterCabin: return "hunter_cabin";
-                case ClearingSiteKind.WoodcutterYard: return "woodcutter_yard";
-                case ClearingSiteKind.CharcoalBurner: return "charcoal_burner";
-                case ClearingSiteKind.WaysideShrine: return "wayside_shrine";
-                case ClearingSiteKind.WreckedWagon: return "wrecked_wagon";
-                case ClearingSiteKind.Watchtower: return "watchtower";
-                default: return kind.ToString().ToLowerInvariant();
-            }
-        }
-
         public static bool IsBuildingProp(ForestPropKind kind) =>
             kind == ForestPropKind.House
             || kind == ForestPropKind.Barn

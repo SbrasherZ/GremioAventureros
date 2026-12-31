@@ -48,8 +48,6 @@ namespace AdventurersGuild.Core
         public int Level = 1;
         public bool Upgrading;
         public double UpgradeStartDay;
-
-        public bool Finished => !Building;
     }
 
     // An adventurer's plot and what stands on it. Building: the next stage or upgrade is paid and finishes after Guild.StageBuildDays (an upgrade: UpgradeBuildDays).
@@ -1018,12 +1016,6 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        public bool BuyResale(Adventurer a, Home h, TownPlan plan)
-        {
-            var plot = h != null ? plan?.Plot(h.Plot) : null;
-            return BuyResale(a, h, plot != null ? (IsBusiness(plot.Id) ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor) : 1.0);
-        }
-
         public bool BuyResaleShop(Adventurer a, Home h, double priceFactor = 1.0)
         {
             if (a == null || h == null || !h.IsShop || !h.ForSale || h.Owner != null || ShopOf(a) != null || !Homes.Contains(h)) return false;
@@ -1038,12 +1030,6 @@ namespace AdventurersGuild.Core
             h.Owed = price - paid;
             h.ForSale = false;
             return true;
-        }
-
-        public bool BuyResaleShop(Adventurer a, Home h, TownPlan plan)
-        {
-            var plot = h != null ? plan?.Plot(h.Plot) : null;
-            return BuyResaleShop(a, h, plot != null ? TownTuning.PriceFactor(plot.District, true) : 1.0);
         }
 
         // Maps saved grid plot indices onto the plan's default sale order (highest price factor first, then id).
@@ -1543,26 +1529,6 @@ namespace AdventurersGuild.Core
             site.Upgrading = true;
             site.UpgradeStartDay = GameDays;
             return true;
-        }
-
-        public static (int wood, int stone, string extraId, int extraCount, int copper) SiteDemolishRefund(GuildSiteState site)
-        {
-            if (site == null) return (0, 0, null, 0, 0);
-            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(site.Kind);
-            if (site.Kind == GuildSiteKind.Fair && !site.Building)
-            {
-                int paidToLevel = Math.Min(FairMaxLevel, Math.Clamp(site.Level, 1, FairMaxLevel) + (site.Upgrading ? 1 : 0));
-                for (int level = 2; level <= paidToLevel; level++)
-                {
-                    var up = FairUpgradeCost(level);
-                    wood += up.wood;
-                    stone += up.stone;
-                    extraCount += up.extraCount;
-                    copper += up.copper;
-                }
-            }
-            return (wood / SiteDemolishRefundDivisor, stone / SiteDemolishRefundDivisor, extraId,
-                extraCount / SiteDemolishRefundDivisor, copper / SiteDemolishRefundDivisor);
         }
 
         public (int wood, int stone, string extraId, int extraCount, int copper) SiteDemolishRefundOf(GuildSiteState site)

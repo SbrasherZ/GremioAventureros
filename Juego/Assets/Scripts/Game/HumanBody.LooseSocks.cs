@@ -20,7 +20,6 @@ public sealed partial class HumanBody
 
     static readonly Dictionary<(bool female, int topMm), Mesh> SharedLooseSockMeshes = new Dictionary<(bool, int), Mesh>();
     readonly StockingRingSlot looseSocks = new StockingRingSlot();
-    public SkinnedMeshRenderer LooseSocksRenderer => looseSocks.Renderer;
 
     void EnsureLooseSocks(float top, LegMetrics metrics)
     {

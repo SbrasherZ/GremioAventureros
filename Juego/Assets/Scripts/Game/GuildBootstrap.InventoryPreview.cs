@@ -32,11 +32,6 @@ public partial class GuildBootstrap
     const float InventoryEaseSnapEps = 0.01f;
     const float InventoryDragDegreesPerPixel = 0.4f;
     const float InventoryZoomWheelStep = 0.05f;
-    const float InventoryPreviewButtonHeight = 22f;
-    const float InventoryPreviewButtonGap = 4f;
-    const float InventoryPreviewControlsGap = 4f;
-    const float InventoryPreviewNotePadding = 12f;
-    const float InventoryPreviewBorderWidth = 1f;
 
     const float InventoryKeyLightRange = 10f;
     const float InventoryKeyLightIntensity = 12f;

@@ -17,7 +17,6 @@ public partial class GuildBootstrap
         hoveredGear = null;
         var room = new Rect(0f, 0f, Screen.width, QuickBarHud.Bounds(false).y);
         var r = HudKit.BeginMenu(CharacterWidth, CharacterHeight, InventoryInfoValue(InventoryInfoField.Name), out bool close, dim: 0.35f, room: room, size: Mathf.Lerp(0.9f, 1f, holoPop));
-        inventoryArea = r;
         DrawCharacterTabs(r.x + r.width * 0.55f, r.y + HudKit.Px(16f));
 
         float pad = HudKit.Px(CharacterPad);

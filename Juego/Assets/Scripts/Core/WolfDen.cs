@@ -70,12 +70,6 @@ namespace AdventurersGuild.Core
         }
 
         /// <summary>
-        /// Places at most one wolf cave outcrop, dirt apron with bones, and Den spot using <paramref name="denRng"/>.
-        /// </summary>
-        public static bool TryPlace(ForestMap map, bool[] propOccupied, Random denRng) =>
-            TryPlace(map, propOccupied, denRng, ForestTuning.Border, null);
-
-        /// <summary>
         /// Places at most one wolf cave outcrop, dirt apron with bones, and Den spot, rolling back cleanly if
         /// reachability or map validation (<paramref name="extraValidate"/>) would fail.
         /// </summary>

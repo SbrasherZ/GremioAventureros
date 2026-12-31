@@ -39,7 +39,7 @@ public class Territory : MonoBehaviour
     const float SignUseMaxWidth = 0.82f, SignUseLineHeight = 0.09f;
     public const float LotHalf = (float)(TownTuning.RowDepth * 0.5);
     public const int MaxInhabitants = 100;
-    const float Margin = 8f, MinRadius = 50f, BoundaryHeight = 30f, GuildGroundMargin = 3f;
+    const float Margin = 8f, BoundaryHeight = 30f, GuildGroundMargin = 3f;
     const int BoundarySegments = 48, MaxTrees = 500;
 
     // Reserved 56 x 56 m guild plot centred on the origin; town plots stay outside PlazaRadius.

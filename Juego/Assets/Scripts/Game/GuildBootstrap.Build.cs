@@ -1285,7 +1285,6 @@ public partial class GuildBootstrap
         System.Array.FindIndex(Catalog, c => c.model == model && c.building == null);
 
     public TownPlan ActiveTownPlanForTest => ActiveTownPlan();
-    public float MainGateZ => GateDoorwayZ();
 
     // Places a decoration through the exact same snap, ghost, footprint, Fits, spend, log and Save path the Boss uses in Build mode.
     public bool TryPlaceDecorationLikeBoss(FurnitureType model, Vector3 floorPoint, float yawDegrees, out GameObject piece, bool snap = true)

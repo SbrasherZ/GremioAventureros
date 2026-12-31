@@ -29,8 +29,6 @@ namespace AdventurersGuild.Core
         public readonly List<Weapon> Weapons = new List<Weapon>();
         public readonly Dictionary<string, int> Resources = new Dictionary<string, int>();
 
-        public bool IsEmpty => Weapons.Count == 0 && Resources.Count == 0;
-
         public void AddResource(string id, int units)
         {
             if (string.IsNullOrEmpty(id) || units <= 0) return;
@@ -40,12 +38,6 @@ namespace AdventurersGuild.Core
         public void AddWeapon(Weapon weapon)
         {
             if (weapon != null) Weapons.Add(weapon);
-        }
-
-        internal void Clear()
-        {
-            Weapons.Clear();
-            Resources.Clear();
         }
     }
 

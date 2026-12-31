@@ -557,20 +557,6 @@ public static class UiTheme
     }
 
     /// <summary>
-    /// Draws a fixed-size layout label whose text shrinks and wraps (up to two lines) to fit without clipping.
-    /// </summary>
-    public static void FitLabel(string text, GUIStyle baseStyle, float width, float height)
-    {
-        Ensure();
-        GUIStyle fallback = baseStyle ?? windowText;
-        Rect rect = GUILayoutUtility.GetRect(GUIContent.none, fallback, GUILayout.Width(width), GUILayout.Height(height));
-        if (Event.current != null && Event.current.type == EventType.Layout)
-            GUI.Label(rect, text ?? string.Empty, fallback);
-        else
-            FitLabel(rect, text, fallback);
-    }
-
-    /// <summary>
     /// Draws an expanding fixed-height layout label whose text shrinks and wraps (up to two lines) to fit its allocated rect.
     /// </summary>
     public static void FitLabel(string text, GUIStyle baseStyle, float height)

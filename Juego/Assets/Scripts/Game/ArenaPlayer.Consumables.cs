@@ -10,7 +10,6 @@ public sealed partial class ArenaPlayer
     readonly HealOverTime consumableHeal = new HealOverTime();
 
     public bool UsingConsumable => Consumable.Active;
-    public float ConsumableHealLeft => consumableHeal.Left;
     public event System.Action<ConsumableDef, bool> ConsumableEnded; // the item, and whether it was used up (false: cut short, kept)
 
     // Starts using one unit of the item from the Boss's pack; says why not otherwise.

@@ -18,7 +18,6 @@ public struct HoloSkillSlotData
     public SkillRecipe Recipe;
     public string Name;
     public string Blurb;
-    public string Facts;
     public string Initial;
     public int KeyNumber;
     public bool IsLearned;
@@ -332,8 +331,6 @@ public sealed class HoloPanel : MonoBehaviour
     readonly List<TextEntry> textEntries = new List<TextEntry>();
     readonly List<SolidEntry> solidEntries = new List<SolidEntry>();
 
-    public float ContentWidth => contentWidth;
-    public float ContentHeight => contentHeight;
     public float FrameReveal => currentFrame;
     public HoloPanelLayout Layout => currentLayout;
 
@@ -374,9 +371,6 @@ public sealed class HoloPanel : MonoBehaviour
             go.transform.SetParent(parent, false);
         return panel;
     }
-
-    public void SetSize(float width, float height) =>
-        SetSizeAndMetrics(width, height, areaWidthPx, areaHeightPx, tabReservePx);
 
     public void SetSizeAndMetrics(float width, float height, float screenAreaWidthPx, float screenAreaHeightPx, float screenTabReservePx)
     {

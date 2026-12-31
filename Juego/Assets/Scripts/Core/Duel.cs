@@ -601,7 +601,6 @@ namespace AdventurersGuild.Core
         public const int IronStanceSlot = 1;
         public const int ShieldSlamSlot = 2;
         public const int IronStompSlot = 3;
-        public const int ShieldRiposteSlot = 4;
 
         public static bool Applies(bool ally, bool dueling, Duelist duelist) =>
             ally && !dueling && duelist is { Skilled: true, Class: AdventurerClass.Knight };
@@ -749,7 +748,6 @@ namespace AdventurersGuild.Core
         // Slot indices in SkillCatalog.Thief order.
         public const int DoubleStabSlot = 0;
         public const int ThrownDaggerSlot = 1;
-        public const int SmokeVeilSlot = 2;
         public const int AdvantageLeapSlot = 3;
         public const int AmbushSlot = 4;
 

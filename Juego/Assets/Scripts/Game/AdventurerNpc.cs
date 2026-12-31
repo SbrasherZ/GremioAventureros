@@ -61,7 +61,7 @@ public partial class AdventurerNpc : MonoBehaviour
     public const int GatherFromHour = 7, GatherToHour = 20;
     public const int FairFromHour = 8, FairToHour = 18;
     public const int PrayFromHour = 7, PrayToHour = 20;
-    public const int GatherMaxSize = 5, GatherMaxGroups = 4, TrainMaxSize = 2;
+    public const int GatherMaxSize = 5, GatherMaxGroups = 4;
     public const float GatherSpotSpacing = 4f, GatherRingRadius = 1.1f;
     public const float GatherLineMin = 4f, GatherLineMax = 8f;
     public const float GatherStayMin = 30f, GatherStayMax = 90f;

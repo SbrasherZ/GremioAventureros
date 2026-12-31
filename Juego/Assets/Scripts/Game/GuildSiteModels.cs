@@ -7,8 +7,6 @@ using static ProceduralMesh;
 // Modelled in local space with the entrance facing local +Z, ground at y = 0, and footprint within 10.5 x 10.5 m.
 public static class GuildSiteModels
 {
-    public const float MaxFootprintSize = 10.5f;
-
     // Park constants
     public const float ParkFloorSize = 10.0f;
     public const float ParkFloorHeight = 0.04f;
@@ -40,7 +38,6 @@ public static class GuildSiteModels
     public const float ParkFountainColumnHeight = 1.62f;
 
     // Fair constants
-    public const int FairStallCount = 4;
     public const float FairStallOffsetX = 2.45f;
     public const float FairStallFrontRowZ = 1.70f;
     public const float FairStallBackRowZ = -2.00f;
