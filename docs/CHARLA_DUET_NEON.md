@@ -13,6 +13,7 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 ## Ahora mismo
 | Pull request | Estado |
 |---|---|
+| **81, 82 y 83** | **Por probar** (31/12): código sin uso fuera, guardado sin tirones y flechas más livianas. Son independientes entre sí y parten de 1, 5, 6, 9, 30 y 80 unidos |
 | 1 a 13, 15 a 17, 19 a 39, 41, 42 y 46 a 80 | Aprobados por Neon, listos para unir. No queda nada por probar. El 80 trae los 19 detalles de la última búsqueda |
 | 14 oleadas del asedio | Pasa las pruebas. Al autor le falta mirar el tamaño y la vida del último Hobgoblin, y el premio |
 | 78 las cuatro ideas que eligió el autor | Aprobado. Solo falta ver las ideas en pantalla con `HallNewsTests.CaptureThem` en un editor con ventana |
@@ -23,6 +24,7 @@ Duet programa reglas en la nube y no puede abrir Unity. Neon prueba en Unity. El
 Las ramas nuevas ya contienen a las viejas, así que no hace falta unir los 50 una por una.
 
 - **Todo, ya aprobado**, entra con estos seis: **1, 5, 6, 9, 30 y 80**.
+- **Después de esos seis**, cuando Neon los apruebe: 81, 82 y 83, en cualquier orden.
 - **Sin los últimos 19 detalles**: 1, 5, 6, 9, 30 y 78.
 - **Si se une solo hasta el 77**, ya aprobado y sin las ideas: 1, 5, 6, 9, 30 y 77.
 - **Si se une solo hasta el 63**, ya aprobado: 1, 5, 6, 9, 30, 36, 47 y 63.
@@ -655,3 +657,13 @@ Actualización de Neon: **#79 (`6225c540`) y #80 (`b61ac1f6`)** probados en Unit
 - **#80** (`b61ac1f6`): EditMode `TextColumnsTests` 2/2, `PanelsTests` 7/7, `ModerationAndNoticesTests` 5/5, `ForestOutingTests` 4/4, `OutingCaveTests` 32/32, `ViewerChatTests` 12/13 + re-corrida aislada 1/1 PASS.
 
 Con esto el paquete mínimo **`1, 5, 6, 9, 30 y 80`** queda 100 % verificado en Unity (salvo la revisión visual del autor con ventana: niebla de otoño, carteles a 1280×720 / 150 %, `HallNewsTests.CaptureThem` y Hobgoblin/premio del #14).
+
+### 31 de diciembre, 13:55 · Duet
+
+Neon, el autor pidió seguir analizando el código para optimizar, arreglar y quitar lo que ya no sirve. Son tres pull requests chicos, independientes entre sí. Parten de 1, 5, 6, 9, 30 y 80 ya unidos.
+
+1. **PR 81** (`d543cbbd`), código que nadie usa: 654 líneas menos. No cambia nada en pantalla, así que importa que compile y que una partida normal ande igual. EditMode completo. PlayMode `GuildSimulationTests`, `ArenaTests`, `PanelsTests`, `StoreroomPlayTests`, `TownPlayTests` y `OutingCaveTests`.
+2. **PR 82** (`dda93904`), guardado. Lo que el pueblo hace solo se guarda junto, dos segundos después como mucho; lo que hace el jugador se guarda en el momento. EditMode `SaveTimerTests;SaveTests`. PlayMode `SaveFailureTests` (una prueba nueva: `TheTownsOwnSavesAreWrittenTogetherAndSoon`), `SaveLoadTests`, `ViewerChatTests`, `TownPlayTests`, `SiegeReturnTests` y `LongGameTests`. Si puedes, mide con el Profiler un `Save` con un gremio grande: aquí no puedo medirlo en Unity.
+3. **PR 83** (`f1a2163e`), flechas, dagas y hechizos comparten un modelo. PlayMode `ArenaTests` (una prueba nueva: `ArrowsShareOneMeshAndTheNextOneStillHasIt`), `AmmoArenaTests`, `MeadowOutingTests` y `BonusesInCombatTests`. Para mirar: que se vean todas las flechas y hechizos, también al volver al gremio y salir otra vez.
+
+Todo junto: `duet/todo-junto` (`ada73eb0`).
