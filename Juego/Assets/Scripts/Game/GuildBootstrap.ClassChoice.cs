@@ -171,7 +171,7 @@ public partial class GuildBootstrap
     void DrawClassTutorial()
     {
         if (guild == null || !guild.ClassPending || BossTutorialActive || !player || showClassMenu || showPause || showInventoryMenu || showBossMenu
-            || showStorageMenu || showShowcaseMenu || openShop != null || MapOpen || ReturnSummaryOpen) return;
+            || showStorageMenu || showShowcaseMenu || openShop != null || MapOpen || ReturnSummaryOpen || OpenedPanel != Panel.None) return;
         EnsureClassStyles();
         float s = UiTheme.Scale;
         float w = Mathf.Min(ClassTutorialWidth * s, Screen.width - 40f), h = 86f * s, pad = 12f * s;
@@ -182,7 +182,7 @@ public partial class GuildBootstrap
             Loc.T("[ Tutorial ] Acabas de reencarnar y todavía no tienes clase.", "[ Tutorial ] You have just reincarnated and have no class yet."),
             classAccentStyle);
         UiTheme.FitLabel(new Rect(x, box.y + 32f * s, inner, h - 38f * s),
-            Loc.T("Ve al Cristal de vocación, el que brilla junto al círculo, y aprieta E para verificarla.", "Walk up to the Vocation Crystal glowing beside the circle and press E to verify it."),
+            (building ? Loc.T("Aprieta B para dejar de construir. ", "Press B to stop building. ") : "") + Loc.T("Ve al Cristal de vocación, el que brilla junto al círculo, y aprieta E para verificarla.", "Walk up to the Vocation Crystal glowing beside the circle and press E to verify it."),
             classTextStyle);
 
         var view = cam ? cam.GetComponent<Camera>() : null;
@@ -318,8 +318,8 @@ public partial class GuildBootstrap
             classTextStyle);
         UiTheme.FitLabel(new Rect(r.x, r.y + 108f * s, r.width, 26f * s),
             Loc.IsEnglish
-                ? $"{stats.Unspent} points left · max per attribute {stats.Cap}"
-                : $"Quedan {stats.Unspent} puntos · máximo por estadística {stats.Cap}",
+                ? $"{SpanishText.Count(stats.Unspent, "point", "points")} left · max per attribute {stats.Cap}"
+                : $"{(stats.Unspent == 1 ? "Queda" : "Quedan")} {SpanishText.Count(stats.Unspent, "punto", "puntos")} · máximo por estadística {stats.Cap}",
             classAccentStyle);
         float y = r.y + 140f * s, footer = 90f * s;
         float rowH = (r.yMax - footer - y) / StatBlock.Count;

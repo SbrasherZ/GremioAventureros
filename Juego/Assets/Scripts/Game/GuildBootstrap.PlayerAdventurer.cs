@@ -14,6 +14,7 @@ using State = AdventurerNpc.State;
 public partial class GuildBootstrap
 {
     public const int PlayerPartySize = OutingTuning.PartySize + 1;   // the player and the arena's companions
+    const float PlayerWalkMaxSeconds = 240f;                          // to the square, and again to the counter: the guild forms one group at a time
     const float PlayerRecruitMaxSeconds = 240f;                       // a person walks and talks slower than the NPC recruiter (RecruitMaxSeconds)
     const float InviteHoldSeconds = 45f;                              // an NPC who said yes to the Boss waits this long for the rest
     const float InviteBubbleSeconds = 4f;
@@ -42,7 +43,7 @@ public partial class GuildBootstrap
     // Test hooks.
     public void StartAdventurerGameForTest(string name)
     {
-        NewGame(kingdom: Guild.AdventurerTestKingdom);
+        NewGame(kingdom: Guild.AdventurerTestKingdom, adventurer: true);
         BecomeAdventurer(new CharacterLook { Name = name, Values = new Dictionary<string, int>() });
         skipNextSimFrame = true;
     }
@@ -100,7 +101,7 @@ public partial class GuildBootstrap
     {
         ReceptionReason.PartyTooSmall => $"Para «{m.Name}» hacen falta {System.Math.Max(m.MinParty, required)}. Ve a buscar compañeros.",
         ReceptionReason.BelowRank => $"{v.Below?.ShownName ?? "Alguien"} no tiene el rango para «{m.Name}». Ve con alguien más.",
-        _ => "Eso se ve demasiado peligroso para ustedes. Ve con alguien más o elegí otro contrato.",
+        _ => "Eso se ve demasiado peligroso para ustedes. Ve con alguien más o elige otro contrato.",
     };
 
     // The request finished processing and nobody is at the counter: she approves it under her policy or turns it down and says why.
@@ -139,7 +140,7 @@ public partial class GuildBootstrap
         if (m == null) return "Ese contrato ya no está";
         bool playableErrand = ErrandBoardTuning.IsPlayableErrand(m);
         if ((!m.IsDungeon || m.IsAscension) && !playableErrand)
-            return "Solo puedes tomar mazmorras o encargos de bosque de rango F";
+            return NotInPerson(m) ? CaveJobNote : Loc.T("Solo puedes tomar mazmorras y encargos de bosque o pradera", "You can only take dungeons and forest or meadow errands");
         if (party.Count > 0)
         {
             if (party[0] == me) return "Ya estás armando un grupo";
@@ -150,9 +151,10 @@ public partial class GuildBootstrap
             var other = counterRequests.Find(r => r.Party.Contains(me)).Party[0];
             return other == me ? "Tu pedido ya está en el mostrador" : $"Ya estás en el grupo de {other.Data.ShownName}";
         }
-        if (PreparedOuting != null || Outing.Current != null) return "Ya tienes una salida preparada";
+        if (PreparedOuting != null || Outing.Current != null) return "Ya tienes una salida preparada: sal por el portón o cancélala con O";
         if (me.Data.ClassPending) return "Primero verifica tu clase en el Cristal de vocación";
         if (!guild.CanAccept(me.Data, m)) return "Tu rango no alcanza para ese contrato";
+        if (guild.ReceptionAlwaysRefuses(me.Data, m)) return $"La recepción solo aprueba contratos de rango {m.Rank} a quien ya es de rango {m.Rank}";
         if (!guild.Available(m) || !IsMissionTimeOpen(m)) return "Ese contrato no está disponible ahora";
         return null;
     }
@@ -255,7 +257,7 @@ public partial class GuildBootstrap
         }
         if (!me || party.Count == 0 || party[0] != me)
         {
-            ShowFloatingNote("Primero toma un contrato del tablón para armar tu grupo");
+            ShowFloatingNote(PreparedOuting != null ? "Tu grupo ya está aprobado: sal por el portón" : "Primero toma un contrato del tablón para armar tu grupo");
             return;
         }
         if (partyStage != PartyFormStage.Recruiting) { ShowFloatingNote("Tu grupo ya salió a la plaza"); return; }
@@ -264,7 +266,7 @@ public partial class GuildBootstrap
         {
             Candidate = npc.Data, Inviter = me.Data, Party = party.ConvertAll(n => n.Data), PartyTarget = partyTarget,
             BusyReason = RecruitBusyReason(npc, rankIsBusy: false),
-            CanAccept = guild.CanAccept(npc.Data, partyMission),
+            CanAccept = guild.CanAccept(npc.Data, partyMission) && !guild.ReceptionAlwaysRefuses(npc.Data, partyMission),
             WorstAffinity = WorstPartyAffinity(npc.Data),
         };
         var answer = GroupInviteRules.Decide(ctx, rng);
@@ -297,7 +299,7 @@ public partial class GuildBootstrap
         }
         if (mission != outingMission)
             outingMission = mission;
-        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, mission, guild));
+        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, mission, guild) || InAnyParty(n));
         if (outingPicked.Contains(npc)) return;
         if (outingPicked.Count >= OutingTuning.PartySize) { ShowFloatingNote("Tu grupo ya está completo: sal por el portón"); return; }
         var block = OutingRules.BlockReason(npc.Data, mission, guild);
@@ -390,7 +392,8 @@ public partial class GuildBootstrap
         if (party[0] == me || party.Contains(me)) return false;
         if (!partyMission.IsDungeon || partyMission.IsAscension || ErrandBoardTuning.IsPlayableErrand(partyMission)) return false;
         if (party.Count > PlayerPartySize - 1) return false;
-        if (!guild.CanAccept(me.Data, partyMission)) return false;
+        if (!guild.CanAccept(me.Data, partyMission) || guild.ReceptionAlwaysRefuses(me.Data, partyMission)
+            || party.Exists(n => guild.ReceptionAlwaysRefuses(n.Data, partyMission))) return false;
         if (PreparedOuting != null || Outing.Current != null) return false;
         if (counterRequests.Exists(r => r.Party.Contains(me))) return false;
         if (playerAskedByGroup && !alreadyAsked) return false;
@@ -421,7 +424,9 @@ public partial class GuildBootstrap
     void UpdatePlayerInvite()
     {
         if (!PlayerInviteEligible(alreadyAsked: true)) { playerInviteOpen = false; return; } // the group or the player changed: nothing to answer
-        if (Time.time >= playerInviteUntil) AnswerPlayerInvite(false);
+        if (playerInviteAnswer != 0) AnswerPlayerInvite(playerInviteAnswer > 0); // clicked over an open menu, where the keys do not reach
+        else if (OtherGuildMenuOpen) playerInviteUntil += Time.deltaTime; // busy, not saying no
+        else if (Time.time >= playerInviteUntil) AnswerPlayerInvite(false);
     }
 
     void AnswerPlayerInvite(bool accept)
@@ -454,17 +459,20 @@ public partial class GuildBootstrap
     }
 
     // F and X answer the box; it is only reached when no menu or panel took the frame, and never in build mode.
-    void PlayerInviteKeys(Keyboard keyboard)
+    // True when it answered: the same F would also shake the hand of whoever's card is open.
+    bool PlayerInviteKeys(Keyboard keyboard)
     {
         int answer = playerInviteAnswer;
         playerInviteAnswer = 0;
-        if (!AdventurerMode || !playerInviteOpen) return;
+        if (!AdventurerMode || !playerInviteOpen) return false;
         if (!building)
         {
             if (keyboard.fKey.wasPressedThisFrame) answer = 1;
             else if (keyboard.xKey.wasPressedThisFrame) answer = -1;
         }
-        if (answer != 0) AnswerPlayerInvite(answer > 0);
+        if (answer == 0) return false;
+        AnswerPlayerInvite(answer > 0);
+        return true;
     }
 
     void DrawPlayerInviteBox()
@@ -486,6 +494,7 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
         GUILayout.EndVertical();
         GUILayout.EndArea();
+        topHudBottomY = rect.yMax;
     }
 
     // ---- The approved request: the player goes out with the group ---------------------------------------------------
@@ -507,7 +516,6 @@ public partial class GuildBootstrap
             return;
         }
         if (playerAvatar) playerAvatar.Rest();
-        if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         var companionData = companions.ConvertAll(c => c.Data).ToArray();
         PreparedOuting = BuildGuildOuting(mission, companionData);
         for (int i = 0; i < companions.Count; i++) companions[i].StartEscort(i);

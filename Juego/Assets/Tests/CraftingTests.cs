@@ -16,6 +16,78 @@ namespace AdventurersGuild.Core.Tests
         static string NameForTrade(Trade trade) =>
             Enumerable.Range(0, 200).Select(i => $"Artesano{i}").First(n => Guild.TradeOf(n) == trade);
 
+        // Without a shop nobody buys mana or vigor potions from it: it emptied its purse and the storeroom's herbs into its pack.
+        [Test]
+        public void AnAlchemistWithoutAShopStopsBrewingWhatItCannotSell()
+        {
+            var g = new Guild { Copper = 1000, Story = RealData() };
+            var a = new Adventurer("Mira") { Copper = 100000, Potions = Guild.AlchemistStockPotions, Antidotes = 2, Traits = new List<string>() };
+            a.SetMainJobLevel(MainJob.Alchemist, 1);
+            g.Adventurers.Add(a);
+            foreach (var recipe in new[] { Guild.MinorManaPotionRecipe, Guild.MinorVigorPotionRecipe })
+                foreach (var (id, _) in recipe.Inputs) g.Stock[id] = 100;
+            for (int i = 0; i < 100; i++)
+            {
+                if (g.PickNpcBrewRecipe(a) == null) g.TryBuyAlchemistReagents(a, out _, out _, out _);
+                if (g.PickNpcBrewRecipe(a) is CraftRecipe r) g.NpcBrewPotion(a, r);
+            }
+
+            Assert.AreEqual((Guild.AlchemistStockPotions, Guild.AlchemistStockPotions), (Guild.PackCount(a, Guild.ManaPotionId), Guild.PackCount(a, Guild.VigorPotionId)));
+            a.Pack.Remove(Guild.ManaPotionId); // a shop took them: it brews again
+            Assert.IsTrue(g.TryBuyAlchemistReagents(a, out var again, out _, out _));
+            Assert.AreEqual(Guild.MinorManaPotionRecipe, again);
+        }
+
+        // The guild's customers buy healing potions and antidotes; the rest filled the shop's list, and by the second week it sold nothing.
+        [Test]
+        public void AnApothecarysShopGoesOnSellingHealingPotions()
+        {
+            var g = new Guild { Story = RealData(), Copper = 100000, Kingdom = KingdomId.Marhold };
+            var rng = new Random(5);
+            g.Advance(0, rng, (r, d, n) => "x");
+            Adventurer Npc(string name) => new Adventurer(name) { Traits = new List<string>(), Copper = 1000000 };
+            var owner = Npc(NameForTrade(Trade.Apothecary));
+            owner.SetMainJobLevel(MainJob.Alchemist, 1);
+            g.Adventurers.Add(owner);
+            var buyers = Enumerable.Range(0, 6).Select(i => Npc("Cliente" + i)).ToList();
+            g.Adventurers.AddRange(buyers);
+            g.SetPlotUse(0, true);
+            Assert.IsTrue(g.BuyShopPlot(owner, 0, 1));
+            int early = 0, late = 0;
+            for (int day = 0; day < 90; day++)
+            {
+                foreach (var r in Guild.AlchemistRecipes)
+                    foreach (var (id, _) in r.Inputs) g.Stock[id] = 20;
+                g.Advance(Guild.DaySeconds, rng, (r, d, n) => "x");
+                foreach (var b in buyers)
+                {
+                    b.Potions = 0;
+                    b.Hunger = b.Thirst = 100;
+                    b.Happiness = 60;
+                    g.BuyNeeds(b);
+                    if (day >= 10 && day < 40) early += b.Potions;
+                    if (day >= 60) late += b.Potions;
+                }
+                owner.Hunger = owner.Thirst = 100;
+                owner.Happiness = 60;
+            }
+            Assert.Greater(early, 0, "by the second week the shop sold no healing potion at all");
+            Assert.GreaterOrEqual(late, early, "and it does not choke later on");
+        }
+
+        [Test]
+        public void ABigPackBoughtAtTheCounterIsWornAndNotBoughtTwice()
+        {
+            var g = new Guild { BossAtShop = true, Story = RealData(), Copper = 100000, Day = 3 };
+            g.Stock[Guild.BigPackId] = 3;
+            Assert.IsTrue(g.ListResource(Guild.BigPackId));
+            var a = Enumerable.Range(0, 40).Select(i => new Adventurer("Comprador" + i) { Traits = new List<string>(), Copper = 100000 })
+                .First(x => g.BuySupplies(x, out _) != null);
+            Assert.AreEqual((true, 2), (a.BigPack, g.OnShelf(Guild.BigPackId)));
+            a.SuppliesToday = 0;
+            Assert.IsNull(g.BuySupplies(a, out _), "one is enough");
+        }
+
         [Test]
         public void RecipePricesMatchCraftMarkupWithinTenPercent()
         {
@@ -484,6 +556,8 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild { Story = data, Day = 1, Copper = 1000, BossCopper = 500 };
 
             // Reading the beginner book unlocks MainJob.Alchemist and allows Boss brewing with XP gain.
+            foreach (var id in new[] { ShowcaseTuning.CookBookId, ShowcaseTuning.SmithBookId, ShowcaseTuning.TannerBookId, ShowcaseTuning.TailorBookId, ShowcaseTuning.AlchemistBookId, ShowcaseTuning.AppraiserBookId })
+                Assert.IsNotNull(data.FindResource(id), id + ": a trade whose book does not exist can never be learnt");
             var book = data.FindResource(ShowcaseTuning.AlchemistBookId);
             Assert.IsNotNull(book);
             Assert.AreEqual(MainJob.Alchemist, Guild.JobForBook(ShowcaseTuning.AlchemistBookId));
@@ -549,6 +623,49 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(g.PlayerOffersPotion(buyer, Guild.PotionId));
             Assert.AreEqual(1, buyer.Potions);
             Assert.AreEqual(0, g.PlayerGear.CountResource(Guild.PotionId));
+        }
+
+        // Pelts and goblin ears the owner could not sell took all fifteen places, and a cook's shop had no bread.
+        [Test]
+        public void LootLeavesRoomForWhatACooksOrAnAlchemistsShopIsFor()
+        {
+            var g = new Guild { Story = RealData() };
+            foreach (var (job, trade) in new[] { (MainJob.Cook, Trade.Food), (MainJob.Alchemist, Trade.Apothecary) })
+            {
+                var a = new Adventurer(job.ToString()) { Copper = 100000, Bread = 20, Potions = 20 };
+                a.SetMainJobLevel(job, 1);
+                g.Adventurers.Add(a);
+                var shop = new Home { Owner = a, Plot = g.Homes.Count, IsShop = true, Trade = trade };
+                g.Homes.Add(shop);
+                shop.ShopStock["piel_lobo"] = 20;
+                shop.ShopStock["seda_arana"] = 20;
+                g.RefillSaleList(shop);
+                g.StockFoodShop(a);
+                g.StockApothecaryShop(a);
+                Assert.AreEqual(Guild.ShopOwnProductUnits, shop.ShopForSale.GetValueOrDefault(trade == Trade.Food ? NeedsTuning.BreadId : Guild.PotionId), trade.ToString());
+                Assert.AreEqual(Guild.ShopSaleUnits, shop.ShopForSale.Values.Sum(), trade.ToString());
+            }
+        }
+
+        // Each adventurer buys one in their life; the tanner went on buying pelts for packs that filled its list for ever.
+        [Test]
+        public void ATannerStopsAtAFewBigPacks()
+        {
+            var g = new Guild { Story = RealData() };
+            var a = new Adventurer("Curt") { Copper = 100000 };
+            g.Adventurers.Add(a);
+            var shop = new Home { Owner = a, IsShop = true, Trade = Trade.Tanner };
+            g.Homes.Add(shop);
+            shop.ShopStock[Guild.BigPackId] = 12;
+            shop.ShopStock["hierbas"] = 20;
+            g.RefillSaleList(shop);
+            Assert.AreEqual((Guild.ShopOtherPotionUnits, Guild.ShopSaleUnits - Guild.ShopOtherPotionUnits),
+                (shop.ShopForSale.GetValueOrDefault(Guild.BigPackId), shop.ShopForSale.GetValueOrDefault("hierbas")));
+            shop.ShopStock["piel_lobo"] = 8;
+            shop.ShopStock["seda_arana"] = 4;
+            g.Day = 5;
+            g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato"); // its workshop opens at dawn
+            Assert.AreEqual(8, shop.ShopStock.GetValueOrDefault("piel_lobo"), "no more packs");
         }
     }
 }

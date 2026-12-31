@@ -1220,6 +1220,9 @@ public static class GameSettings
         GraphicsPreset preset = GetPreset(level);
         PlayerPrefs.SetInt(GraphicsLevelKey, (int)level);
         WritePresetValues(preset);
+        PlayerPrefs.SetInt(PlanarReflectionsKey, level == GraphicsLevel.High ? 1 : 0);
+        PlayerPrefs.SetInt(VolumetricLightShaftsKey, level != GraphicsLevel.Low ? 1 : 0);
+        PlanarWaterReflection.SyncGlobalState(PlanarReflections);
         PlayerPrefs.Save();
         ApplyGraphics();
     }

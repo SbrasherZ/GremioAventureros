@@ -69,12 +69,13 @@ public partial class GuildBootstrap
         {
             if (keyboard.eKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
                 CloseBossMenu();
+            else if (bossTab == BossTab.Guild && renamingAdventurer == null) OfficeGuildKeys(keyboard);
             return true;
         }
 
         if (!building && keyboard.eKey.wasPressedThisFrame)
         {
-            if (AtBossChair) { OpenBossMenu(); return true; }
+            if (AtBossChair) { OpenBossMenu(); NotifyTutorialBossDeskOpened(); return true; }
             if (AtMailbox) { OpenBossMail(); return true; }
         }
         return false;
@@ -88,7 +89,6 @@ public partial class GuildBootstrap
         inspectedNpc = null;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        NotifyTutorialBossDeskOpened();
     }
 
     void OpenBossMenu(BossTab tab)
@@ -188,6 +188,7 @@ public partial class GuildBootstrap
         if (npc == null) return Loc.T("en el gremio", "in the hall");
         return npc.Current switch
         {
+            State.ToDoor when npc.Leaving => Loc.T("se va", "leaving"),
             State.ToDoor or State.OnMission or State.Returning or State.Escorting => Loc.T("de misión", "on a contract"),
             State.ToHome or State.Home => Loc.T("en casa", "at home"),
             State.Strolling => Loc.T("en el pueblo", "in town"),

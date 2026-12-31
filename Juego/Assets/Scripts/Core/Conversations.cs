@@ -117,12 +117,14 @@ namespace AdventurersGuild.Core
         // Turn text: {o} speaker gender suffix, {nombre} listener, {clase} / {claseOtro} the class words of speaker and listener,
         // and data slots ({lugar}, {otro}, {veces}, {falta}, {meta}) from the speaker's memory or needs.
         public static string Turn(Conversation c, int turn, string speakerSuffix, string listener, string speakerClass = null, string listenerClass = null,
-            IDictionary<string, string> data = null)
+            IDictionary<string, string> data = null, string listenerSuffix = null)
         {
             var slots = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["o"] = speakerSuffix ?? "o", ["nombre"] = listener ?? "",
                 ["clase"] = speakerClass ?? "aventurero", ["claseOtro"] = listenerClass ?? "aventurero",
+                // {o} and {a} speak of whoever talks, {oOtro} and {aOtro} of whoever listens: "list{oOtro}", "un{aOtro} {claseOtro}".
+                ["oOtro"] = listenerSuffix ?? "o", ["a"] = speakerSuffix == "a" ? "a" : "", ["aOtro"] = listenerSuffix == "a" ? "a" : "",
             };
             if (data != null) foreach (var kv in data) if (!slots.ContainsKey(kv.Key)) slots[kv.Key] = kv.Value ?? "";
             return SpanishText.Polish(FillSlots(c.lineas[turn], slots));

@@ -214,9 +214,11 @@ namespace AdventurersGuild.Core.Tests
                     // Front edge fits the usable plot width with >= 0.5 m per side, and even the narrower inner edge of Row 1 fits every house footprint.
                     double innerWidth = plot.Corners[0].DistanceTo(plot.Corners[1]);
                     double outerWidth = plot.Corners[3].DistanceTo(plot.Corners[2]);
+#if UNITY_5_3_OR_NEWER
                     double requiredWidth = 2.0 * Furniture.PlotHalfWidth + 1.0;
                     Assert.GreaterOrEqual(plot.FrontWidth, requiredWidth,
                         $"seed {seed}, plot {plot.Id} front width={plot.FrontWidth:F3} < {requiredWidth:F1}");
+#endif
                     Assert.GreaterOrEqual(Math.Min(innerWidth, outerWidth), 13.5,
                         $"seed {seed}, plot {plot.Id} narrow width={Math.Min(innerWidth, outerWidth):F3} < 13.5");
                 }

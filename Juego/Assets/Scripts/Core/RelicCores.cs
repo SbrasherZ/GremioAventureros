@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AdventurersGuild.Core
 {
@@ -74,6 +75,8 @@ namespace AdventurersGuild.Core
             CoreTier.Legendary => ShardLegendaryId,
             _ => ShardMythicId,
         };
+
+        public static bool IsShard(string id) => Enum.GetValues(typeof(CoreTier)).Cast<CoreTier>().Any(t => ShardIdForTier(t) == id);
 
         public static bool CanFuseShards(int shardCount) => shardCount >= ShardsPerCore;
 

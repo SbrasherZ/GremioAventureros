@@ -222,7 +222,7 @@ public static class ConsumableSound
         if (use == null || !use.Active) { nextAt = 0f; return; }
         if (use.Elapsed < nextAt) return;
         nextAt = use.Elapsed + Length;
-        AudioSource.PlayClipAtPoint(use.Current.IsDrink ? Gulp : Crunch, at, Volume);
+        AudioSource.PlayClipAtPoint(use.Current.IsDrink ? Gulp : Crunch, at, Volume * GameAudio.SfxVolume);
     }
 
     static AudioClip Gulp => gulp ? gulp : gulp = Make("gulp", (t, beat, noise) =>

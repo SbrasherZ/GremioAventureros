@@ -117,6 +117,14 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // Of the next hours, those with somebody still at a window.
+        double HoursOnDuty(double hours)
+        {
+            double most = 0;
+            foreach (var r in receptionists) most = Math.Max(most, Math.Min(hours, r.ShiftEnd - ElapsedHours));
+            return most;
+        }
+
         public int ExpireReceptionists()
         {
             double now = ElapsedHours;

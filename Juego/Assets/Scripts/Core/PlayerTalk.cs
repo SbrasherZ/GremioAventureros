@@ -39,7 +39,7 @@ namespace AdventurersGuild.Core
                 .OrderByDescending(m => m.Weight).FirstOrDefault();
             if (today != null && rng.NextDouble() < TodayChance)
             {
-                slots["M"] = string.IsNullOrEmpty(today.Place) ? "la misión" : today.Place;
+                slots["M"] = string.IsNullOrEmpty(today.Place) ? "la misión" : new TalkContext(guild, a).PlaceWords(today.Place);
                 slots["X"] = today.Other == Memory.BossId ? TalkContext.BossWord : guild.ShownNameOf(today.Other) ?? "alguien";
                 return (TodayMoments[today.Kind], slots);
             }
