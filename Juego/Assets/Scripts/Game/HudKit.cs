@@ -180,11 +180,13 @@ public static partial class HudKit
     }
 
     // A key and what it does on its own glass, centred on cx; returns the bottom. key null: a plain line.
+    public static float ActionWidth(string key, string label) =>
+        Px(13f) + (key == null ? 0f : Mathf.Max(Px(23f), Measure(key, 14f).x + Px(12f)) + Px(9f)) + Measure(label, 16f).x + Px(18f);
+
     public static float Action(float cx, float y, string key, string label, Color? line = null)
     {
         float h = Px(33f), pad = Px(13f);
-        float keyW = key == null ? 0f : Mathf.Max(Px(23f), Measure(key, 14f).x + Px(12f)) + Px(9f);
-        float w = pad + keyW + Measure(label, 16f).x + Px(18f);
+        float w = ActionWidth(key, label);
         var r = new Rect(Mathf.Round(cx - w * 0.5f), y, w, h);
         Glass(r, line ?? Light);
         float x = r.x + pad;

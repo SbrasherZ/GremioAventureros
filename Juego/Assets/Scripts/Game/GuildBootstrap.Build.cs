@@ -84,7 +84,7 @@ public partial class GuildBootstrap
         (FurnitureType.BossTrophy, null, 1000, "Trofeo de jefe: +18 de defensa contra las hordas (hasta 3)"),
         (FurnitureType.DisplayMannequin, null, 1200, "Maniquí de exhibición: muestra un arma del almacén"),
         (FurnitureType.TreasuryVault, null, 1500, "Bóveda del tesoro: muestra tu riqueza en montañas de oro crecientes"),
-        (FurnitureType.TrainingDummy, null, 800, "Muñeco de entrenamiento: +15 EXP/día a aventureros en el salón (hasta 3)"),
+        (FurnitureType.TrainingDummy, null, 800, "Muñeco de entrenamiento: +15 EXP/día a cada aventurero del gremio (hasta 3)"),
         (FurnitureType.RunicAnvil, null, 2000, "Yunque rúnico (E): abre Forja Rúnica, temple e infusión elemental [F9]"),
         (FurnitureType.KitchenHearth, null, 1200, "Fogón de cocina (E): abre Cocina, Oficios y Taberna Viva [F5]"),
         (FurnitureType.AuctionPodium, null, 3000, "Podio de subastas (E): abre Subastas en Vivo y Torneos [F7]"),
@@ -337,14 +337,14 @@ public partial class GuildBootstrap
         var townPlan = TownPlan.Generate(seed);
         activeTownPlan = townPlan;
         ApplyRoadAndGatePlan(townPlan);
-        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1, CrestArt.Guild, HasUnreadLetters());
+        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild != null ? ContractList.Count(guild) : -1, CrestArt.Guild, HasUnreadLetters());
         ResetHallDoor();
         shownMailboxUnread = HasUnreadLetters();
         if (guild != null)
         {
             var rows = ContractList.Build(guild);
             BoardNotices.Attach(GuildHall.HallBoard, rows);
-            shownNotices = guild.OpenContracts;
+            shownNotices = ContractList.Count(guild);
             shownNoticeKey = NoticeKey(rows);
             shownNoticeHour = NoticeHourStamp(guild);
         }
@@ -374,7 +374,7 @@ public partial class GuildBootstrap
     {
         var model = Catalog[entry].model;
         var piece = Furniture.Create(model, seed, style,
-            notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : -1,
+            notices: model == FurnitureType.MissionBoard ? (guild != null ? ContractList.Count(guild) : -1) : -1,
             width: WidthOf(entry));
         piece.name = NameOf(entry);
         if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
@@ -404,15 +404,21 @@ public partial class GuildBootstrap
         }
         else if (item.model == FurnitureType.BossDesk)
         {
-            var chair = Furniture.Create(FurnitureType.BossChair, seed ^ 0xB055, style);
-            chair.name = "Sillón del Jefe";
-            chair.transform.SetParent(piece.transform, false);
-            chair.transform.localPosition = new Vector3(0f, 0f, 0.95f);
-            chair.transform.localRotation = Quaternion.identity; // facing the desk
+            var chair = AddBossChair(piece, seed);
             Furniture.AddCollider(chair);
             var seat = chair.GetComponentInChildren<Seat>();
             GuildHall.SetBossChairPlacement(chair.transform.position, seat);
         }
+    }
+
+    GameObject AddBossChair(GameObject desk, int seed)
+    {
+        var chair = Furniture.Create(FurnitureType.BossChair, seed ^ 0xB055, style);
+        chair.name = "Sillón del Jefe";
+        chair.transform.SetParent(desk.transform, false);
+        chair.transform.localPosition = new Vector3(0f, 0f, 0.95f);
+        chair.transform.localRotation = Quaternion.identity; // facing the desk
+        return chair;
     }
 
     int shownNotices = -1;
@@ -460,7 +466,7 @@ public partial class GuildBootstrap
     void RefreshBoards()
     {
         if (guild == null) return;
-        int open = guild.OpenContracts;
+        int open = ContractList.Count(guild);
         int hour = NoticeHourStamp(guild);
         if (open != shownNotices || hour != shownNoticeHour)
         {
@@ -571,12 +577,21 @@ public partial class GuildBootstrap
     {
         if (ghost) Destroy(ghost);
         var model = Catalog[entry].model;
-        ghost = Furniture.Create(model, seed, style,
-            notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : -1,
-            width: WidthOf(entry));
+        ghost = MeasurePiece(entry, seed);
         ghost.name = "Vista previa"; // no collider: the Boss walks through the preview
         if (model == FurnitureType.Counter) AttachQueuePreview(ghost, guild?.CounterLevel ?? 1);
         EnsureMarker();
+    }
+
+    // The piece as Make builds it, the desk's chair included, wired to nothing: to preview it or to measure it.
+    GameObject MeasurePiece(int entry, int seed)
+    {
+        var model = Catalog[entry].model;
+        var piece = Furniture.Create(model, seed, style,
+            notices: model == FurnitureType.MissionBoard ? (guild != null ? ContractList.Count(guild) : -1) : -1,
+            width: WidthOf(entry));
+        if (model == FurnitureType.BossDesk) AddBossChair(piece, seed);
+        return piece;
     }
 
     static readonly Color LaneMissions = new Color(0.20f, 0.80f, 1f), LaneShop = new Color(0.98f, 0.80f, 0.24f), LaneStaff = new Color(0.98f, 0.56f, 0.16f), LaneCovered = new Color(1f, 0.16f, 0.12f);
@@ -707,6 +722,12 @@ public partial class GuildBootstrap
             CloseBuildThumbStage();
             aimedPlacedIndex = -1;
         }
+        else // a card on screen would hold the camera, and its clicks and keys would reach the pieces behind it
+        {
+            inspectedNpc = null;
+            ClearModerationUiState();
+            showAdventurerCard = false;
+        }
         building = active;
         ShowHomePreview(null);
         if (ghost) Destroy(ghost);
@@ -751,14 +772,20 @@ public partial class GuildBootstrap
     }
 
     // Footprints placement must not overlap: the hall's furniture, every placed piece that takes floor, and the Boss himself.
-    bool Fits(int entry, Vector3 position, float yawDegrees, Rect footprint, int ignorePlacedIndex = -1)
+    Rect PlayerFootprint()
+    {
+        var p = player.transform.position;
+        return Rect.MinMaxRect(p.x - 0.45f, p.z - 0.45f, p.x + 0.45f, p.z + 0.45f);
+    }
+
+    bool Fits(int entry, Vector3 position, float yawDegrees, Rect footprint, int ignorePlacedIndex = -1, bool ignorePlayer = false)
     {
         var model = Catalog[entry].model;
+        var standing = ignorePlayer ? new Rect(1e6f, 1e6f, 0f, 0f) : PlayerFootprint();
         if (model == FurnitureType.EntranceArch)
         {
             if (HasEntranceArch(ignorePlacedIndex)) return false;
-            var op = player.transform.position;
-            var archTaken = new List<Rect> { Rect.MinMaxRect(op.x - 0.45f, op.z - 0.45f, op.x + 0.45f, op.z + 0.45f) };
+            var archTaken = new List<Rect> { standing };
             for (int i = 0; i < placed.Count; i++)
             {
                 if (i == ignorePlacedIndex || !placed[i].piece) continue;
@@ -768,8 +795,7 @@ public partial class GuildBootstrap
         }
         if (Furniture.IsOutdoor(model))
         {
-            var op = player.transform.position;
-            var outdoorTaken = new List<Rect> { Rect.MinMaxRect(op.x - 0.45f, op.z - 0.45f, op.x + 0.45f, op.z + 0.45f) };
+            var outdoorTaken = new List<Rect> { standing };
             for (int i = 0; i < placed.Count; i++)
             {
                 if (i == ignorePlacedIndex || !placed[i].piece) continue;
@@ -777,11 +803,15 @@ public partial class GuildBootstrap
             }
             return GuildHall.FitsOutdoor(footprint, ActiveTownPlan(), outdoorTaken);
         }
+        // Rugs, chandeliers and wall pieces go over or under others, but not inside one like themselves (a double click paid two).
+        if (Furniture.OnWall(model) || !Furniture.TakesFloor(model))
+            for (int i = 0; i < placed.Count; i++)
+                if (i != ignorePlacedIndex && placed[i].entry == entry && placed[i].piece
+                    && (placed[i].piece.transform.position - position).sqrMagnitude < BuildGridStep * BuildGridStep) return false;
         // shortcut: wall pieces only keep off doors (KeepClear), not off the board or each other; check those if players stack them.
         if (Furniture.OnWall(model)) return GuildHall.Fits(footprint, System.Array.Empty<Rect>());
         if (!Furniture.TakesFloor(model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
-        var p = player.transform.position;
-        var taken = new List<Rect>(hallTaken) { Rect.MinMaxRect(p.x - 0.45f, p.z - 0.45f, p.x + 0.45f, p.z + 0.45f) };
+        var taken = new List<Rect>(hallTaken) { standing };
         bool movingCounter = IsCounter(entry);
         for (int i = 0; i < placed.Count; i++)
         {
@@ -956,21 +986,57 @@ public partial class GuildBootstrap
         }
         else storedPieces.Add((entryIndex, seed)); // kept, not refunded: no copper from selling back what materials paid for
         if (IsCounter(entryIndex)) GuildHall.ClearCounterPlacement();
-        if (piece == GuildHall.HallBoard)
+        bool wasBoard = piece == GuildHall.HallBoard;
+        if (wasBoard)
             GuildHall.SetHallBoard(null, Vector3.zero, 0f);
+        if (entry.building == null && entry.model == FurnitureType.BossDesk) GuildHall.SetBossChairPlacement(Vector3.zero, null); // another desk standing takes over below
         piece.SetActive(false);
         Destroy(piece);
         placed.RemoveAt(index);
+        // Another counter, board or desk still standing takes over.
+        var gone = entry.model;
+        if (gone == FurnitureType.Counter || wasBoard || gone == FurnitureType.BossDesk)
+            foreach (var other in placed)
+            {
+                if (!other.piece || Catalog[other.entry].model != gone) continue;
+                var at = other.piece.transform;
+                if (wasBoard) GuildHall.SetHallBoard(other.piece, at.position, at.eulerAngles.y);
+                else if (gone == FurnitureType.Counter) GuildHall.SetCounterPlacement(at.position, at.eulerAngles.y, guild?.CounterLevel ?? 1);
+                else if (other.piece.GetComponentInChildren<Seat>() is Seat seat) GuildHall.SetBossChairPlacement(seat.transform.position, seat);
+                break;
+            }
         CountStoreFurniture();
         RefreshAmbience();
         nextLampScan = 0f;
         Log(entry.building != null ? $"Quitado: {NameOf(entryIndex)} (devuelve {Currency.Format(refund)})"
             : $"Guardado: {NameOf(entryIndex)} (se vuelve a colocar gratis desde construcción)");
+        if (IsCounter(entryIndex) && !GuildHall.HasCounterPlaced) DismissCounterQueue();
         Save();
+    }
+
+    // With no counter nobody can answer: whoever waited there goes back to the hall, with no reputation or happiness lost.
+    void DismissCounterQueue()
+    {
+        const string reason = "el Jefe quitó el mostrador";
+        if (party.Count > 0) DisbandFormingParty(reason);
+        foreach (var npc in counterQueue)
+            if (npc) npc.Rest();
+        counterQueue.Clear();
+        foreach (var req in counterRequests.ToArray()) // the shop counter's trades go on
+        {
+            if (IsMissionRequest(req)) DisbandParty(req, reason);
+            else if (req.Kind == CounterRequestKind.Plot)
+            {
+                ClearPlotRequest(req);
+                if (req.Party.Count > 0 && req.Party[0]) req.Party[0].Rest();
+            }
+        }
     }
 
     // The Blender pieces have two models, by the seed's last bit: F always shows the other one.
     int NextLook(int seed) => (rng.Next() & ~1) | (~seed & 1);
+
+    const int RerollAttempts = 12;
 
     void RerollPlacedPiece(int index)
     {
@@ -978,7 +1044,19 @@ public partial class GuildBootstrap
         var (entry, oldSeed, piece) = placed[index];
         bool statue = Catalog[entry].model == FurnitureType.GuildStatue;
         // The statue steps to the next class (its seed picks the class); everything else gets a random variant.
-        int newSeed = statue ? unchecked(oldSeed + 1) : NextLook(oldSeed);
+        // A variant may be bigger: one that does not fit here would be gone on the next load.
+        int newSeed = oldSeed;
+        bool fits = false;
+        for (int i = 0; i < RerollAttempts && !fits; i++)
+        {
+            newSeed = statue ? unchecked(newSeed + 1) : NextLook(oldSeed);
+            var trial = MeasurePiece(entry, newSeed);
+            trial.transform.SetPositionAndRotation(piece.transform.position, piece.transform.rotation);
+            fits = Fits(entry, piece.transform.position, piece.transform.eulerAngles.y, Furniture.Footprint(trial), index, ignorePlayer: true);
+            trial.SetActive(false);
+            Destroy(trial);
+        }
+        if (!fits) { Log(Loc.T($"{NameOf(entry)}: ninguna otra variante entra aquí", $"{NameOf(entry)}: no other variant fits here")); return; }
         var rebuilt = Make(entry, piece.transform.position, piece.transform.rotation, newSeed);
         if (piece == GuildHall.HallBoard)
             GuildHall.SetHallBoard(rebuilt, rebuilt.transform.position, rebuilt.transform.eulerAngles.y);
@@ -1107,6 +1185,7 @@ public partial class GuildBootstrap
             if (keyboard.deleteKey.wasPressedThisFrame)
             {
                 RemovePlacedPiece(aimedPlacedIndex);
+                Select(selected); // the ghost takes the look of a piece that just went into storage
                 aimedPlacedIndex = FindAimedPlacedPiece(ray, hasFloorHit, floorPoint);
             }
         }
@@ -1140,12 +1219,12 @@ public partial class GuildBootstrap
         ghost.transform.SetPositionAndRotation(snapPos, Quaternion.Euler(0, snapYaw, 0));
         var footprint = Furniture.Footprint(ghost);
         bool fits = Fits(selected, snapPos, snapYaw, footprint);
-        if (hoveringPlaced)
+        if (hoveringPlaced && !fits)
         {
             ghost.SetActive(false);
             ShowMarker(Furniture.Footprint(placed[aimedPlacedIndex].piece), green: true);
         }
-        else
+        else // also over another piece where it fits: the click places it there, so it has to be seen
         {
             ShowMarker(footprint, green: fits);
             SyncQueuePreview(selected);
@@ -1240,7 +1319,7 @@ public partial class GuildBootstrap
         float yaw;
         if (snap) SnapPieceTransform(model, floorPoint, yawDegrees, out pos, out yaw);
         else { pos = floorPoint; yaw = yawDegrees; }
-        var candidate = Furniture.Create(model, ghostSeed, style, width: WidthOf(entry));
+        var candidate = MeasurePiece(entry, ghostSeed);
         candidate.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
         var footprint = Furniture.Footprint(candidate);
         bool fits = Fits(entry, pos, yaw, footprint);

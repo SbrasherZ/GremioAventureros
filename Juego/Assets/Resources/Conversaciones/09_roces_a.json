@@ -32,7 +32,7 @@
 "lineas": [
 "¿Quién se comió el último pan?",
 "Fui yo, pero estaba solito y se veía triste.",
-"Era mi pan, tío. Lo guardé desde ayer.",
+"Era mi pan, tí{oOtro}. Lo guardé desde ayer.",
 "Pues haberlo marcado. Te debo medio pan, no más."
 ]
 },
@@ -199,7 +199,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Puedes bajar el volumen de tu masticar?",
-"Estoy comiendo, tío, es lo normal.",
+"Estoy comiendo, tí{oOtro}, es lo normal.",
 "Lo normal no suena a una avalancha de piedras.",
 "Mastico con entusiasmo, no es culpa mía."
 ]
@@ -223,7 +223,7 @@
 "afinidadMax": 100,
 "lineas": [
 "¿Cuántas veces vas a contar la historia del dragón?",
-"Hasta que me creas, loco.",
+"Hasta que me creas, loc{oOtro}.",
 "Ya te creo. El dragón era de tres metros. Ayer eran seis.",
 "Crece con cada versión, es parte de la leyenda."
 ]
@@ -283,7 +283,7 @@
 "afinidadMax": 100,
 "lineas": [
 "Pedí la sopa sin cebolla y me trajeron solo cebolla.",
-"La cocina es un misterio, hermano.",
+"La cocina es un misterio, herman{oOtro}.",
 "Cobran igual, ¿verdad?",
 "Cobran el doble, por el esfuerzo de entenderte."
 ]
@@ -380,7 +380,7 @@
 "lineas": [
 "¿Por qué siempre caminas delante de mí?",
 "Soy el más fuerte, voy a abrir el camino.",
-"Eres el más lento y bloqueas la vista.",
+"Caminas muy lento y bloqueas la vista.",
 "Ay, qué bien. Pásate adelante entonces, general."
 ]
 },
@@ -465,7 +465,7 @@
 "Esta es la tercera vez que me pisas.",
 "Es que tienes unos pies muy grandes, che.",
 "Y tú no miras dónde caminas.",
-"Voy a mirar, voy a mirar. Pisá tranquilo, que ya paso."
+"Voy a mirar, voy a mirar. Pisá tranquil{oOtro}, que ya paso."
 ]
 },
 {

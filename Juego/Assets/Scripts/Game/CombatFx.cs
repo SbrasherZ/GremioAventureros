@@ -31,6 +31,7 @@ public sealed partial class CombatFx : MonoBehaviour
     readonly System.Collections.Generic.List<GroundPoolState> groundPools = new System.Collections.Generic.List<GroundPoolState>();
     ParticleSystem sparks, dust, flash, gel;
     AudioSource source, ambienceSource;
+    float ambienceMix; // the bed's volume before the Ambience slider
     static AudioClip sWhoosh, sThud, sClank, sRing, sHurt, sSlosh, sHorn, sDrip, sCaveAmbience, sPick, sParryCue, sDodgeCue, sParryHit;
 
     public AudioClip DripClip => sDrip ? sDrip : (sDrip = SynthesizeDrip());
@@ -80,12 +81,21 @@ public sealed partial class CombatFx : MonoBehaviour
         stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds);
     }
 
+    // Whoever stops the clock (the pause) ends it first, or it would keep the frozen speed as the normal one.
+    public void EndHitStop()
+    {
+        if (!stopping) return;
+        Time.timeScale = savedScale;
+        stopping = false;
+    }
+
     void Update()
     {
-        if (stopping && Time.unscaledTime >= stopUntil) { Time.timeScale = savedScale; stopping = false; }
+        if (Time.unscaledTime >= stopUntil) EndHitStop();
         TickFistRays(Time.deltaTime);
         TickGroundPools(Time.deltaTime);
         TickSkillFx(Time.deltaTime);
+        if (ambienceSource) ambienceSource.volume = ambienceMix * GameAudio.AmbienceScale; // the slider moves while it plays
     }
 
     ParticleSystem ambientMotes;
@@ -139,7 +149,7 @@ public sealed partial class CombatFx : MonoBehaviour
     void OnDestroy()
     {
         StopAmbientMotes();
-        if (stopping) Time.timeScale = savedScale;
+        EndHitStop();
         for (int i = 0; i < fistRays.Count; i++)
             if (fistRays[i].Root) Destroy(fistRays[i].Root);
         fistRays.Clear();
@@ -680,6 +690,8 @@ public sealed partial class CombatFx : MonoBehaviour
     public void Whoosh(float pitch) { if (this) Play(sWhoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f)); }
     public void Horn() { if (this) Play(sHorn, 0.9f, 1f); }
 
+    static Material heartMaterial; // one for every burst
+
     public static void PetHeartBurst(Vector3 pos)
     {
         var go = new GameObject("PetHeartBurst");
@@ -700,7 +712,8 @@ public sealed partial class CombatFx : MonoBehaviour
         sh.shapeType = ParticleSystemShapeType.Sphere;
         sh.radius = 0.25f;
         var r = go.GetComponent<ParticleSystemRenderer>();
-        r.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        if (!heartMaterial) heartMaterial = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        r.sharedMaterial = heartMaterial;
         ps.Play();
         Destroy(go, 1.6f);
     }
@@ -734,7 +747,8 @@ public sealed partial class CombatFx : MonoBehaviour
             ambienceSource.loop = true;
         }
         ambienceSource.clip = sCaveAmbience;
-        ambienceSource.volume = volume;
+        ambienceMix = volume;
+        ambienceSource.volume = volume * GameAudio.AmbienceScale;
         if (!ambienceSource.isPlaying) ambienceSource.Play();
     }
 
@@ -748,7 +762,7 @@ public sealed partial class CombatFx : MonoBehaviour
         if (!this || !clip || !source) return;
         if (GameAudio.TrySynth(clip, volume, pitch)) return; // a recorded sound when there is one; the synthesized clip otherwise
         source.pitch = pitch;
-        source.PlayOneShot(clip, volume);
+        source.PlayOneShot(clip, volume * GameAudio.SfxVolume);
     }
 
     // ---------- Element auras ----------

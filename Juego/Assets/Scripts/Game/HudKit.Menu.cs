@@ -124,6 +124,12 @@ public static partial class HudKit
 
     // ---- Buttons ----
 
+    // After a click that puts something else under the mouse: the second click of a double one must not land on it.
+    const float SettleSeconds = 0.4f;
+    static float settledAt;
+    public static bool Settling => Time.unscaledTime < settledAt;
+    public static void Settle() => settledAt = Time.unscaledTime + SettleSeconds;
+
     static void Plate(Rect r, Color c, Color line)
     {
         if (!Painting) return;
@@ -149,7 +155,7 @@ public static partial class HudKit
     {
         bool was = GUI.enabled;
         GUI.enabled = was && on;
-        bool click = GUI.Button(r, GUIContent.none, GUIStyle.none);
+        bool click = GUI.Button(r, GUIContent.none, GUIStyle.none) && !Settling;
         bool lit = Over(r), live = GUI.enabled;
         Feel(r, click);
         GUI.enabled = was;

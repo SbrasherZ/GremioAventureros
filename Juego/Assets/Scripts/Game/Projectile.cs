@@ -70,7 +70,7 @@ public sealed class Projectile : MonoBehaviour
         var d = target - from;
         float time = Mathf.Max(0.01f, d.magnitude / EnemyArrowSpeed);
         var v = d / time + Vector3.up * (0.5f * Gravity * time);
-        bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus;
+        bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus || a is { Spell: true };
         var recipeElement = a?.Recipe != null ? a.Recipe.Element : Element.None;
         Color? boltTint = bolt && recipeElement == Element.None && owner.Spec.Element == Element.None
             && owner.Spec.Duelist?.Class == AdventurerClass.Healer ? CombatFx.HealTint : (Color?)null;
@@ -85,8 +85,15 @@ public sealed class Projectile : MonoBehaviour
         p.gravity = Gravity;
     }
 
-    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, bool dagger = false, Element element = Element.None, Color? tint = null)
+    // One model of each kind per scene, switched off; every shot is a copy that shares its meshes. A model owns them (OwnedMeshes)
+    // and a copy owns none, so a shot that ends frees nothing the next one needs.
+    static readonly System.Collections.Generic.Dictionary<(bool arrow, bool dagger, Element element, Color? tint), GameObject> Models =
+        new System.Collections.Generic.Dictionary<(bool, bool, Element, Color?), GameObject>();
+
+    static GameObject Model(bool arrow, bool dagger, Element element, Color? tint)
     {
+        var key = arrow || dagger ? (arrow, dagger, Element.None, (Color?)null) : (arrow, dagger, element, tint); // only a spell's ball takes a colour
+        if (Models.TryGetValue(key, out var made) && made) return made;
         var k = new FurnitureKit(0, null);
         if (dagger)
         {
@@ -101,7 +108,17 @@ public sealed class Projectile : MonoBehaviour
             for (int i = 0; i < 2; i++) k.Box(Furniture.Plain(new Color(0.85f, 0.85f, 0.8f)), new Vector3(0, 0, -0.3f), i == 0 ? new Vector3(0.002f, 0.035f, 0.08f) : new Vector3(0.035f, 0.002f, 0.08f));
         }
         else k.Ball(Furniture.Glow(element == Element.None && tint.HasValue ? tint.Value : CombatFx.SpellColor(element), 4), Vector3.zero, CombatFx.ShotCore(element));
-        var go = k.Build(dagger ? "Daga" : arrow ? "Flecha" : "Proyectil");
+        made = k.Build(dagger ? "Daga" : arrow ? "Flecha" : "Proyectil");
+        made.SetActive(false);
+        return Models[key] = made;
+    }
+
+    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, bool dagger = false, Element element = Element.None, Color? tint = null)
+    {
+        var model = Model(arrow, dagger, element, tint);
+        var go = Instantiate(model);
+        go.name = model.name;
+        go.SetActive(true);
         var p = go.AddComponent<Projectile>();
         p.arena = arena;
         p.velocity = velocity;
@@ -206,7 +223,7 @@ public sealed class Projectile : MonoBehaviour
             if (!e || e == hit || !e.Alive || e.Ally) continue;
             var d = e.transform.position - at;
             d.y = 0;
-            if (d.magnitude - e.Radius <= blow.Area) e.TakeBlow(blow.Splash, origin, true);
+            if (d.magnitude - e.Radius <= blow.Area && arena.HasClearSight(at, e.transform.position)) e.TakeBlow(blow.Splash, origin, true);
         }
     }
 
